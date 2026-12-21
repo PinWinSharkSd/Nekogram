@@ -110,7 +110,13 @@ jobs:
           ls -l TMessagesProj/src/main/jniLibs/*/
 
       - name: Build release APKs
-        run: ./gradlew assembleRelease --stacktrace
+        # The Sentry upload tasks need a Sentry auth token we do not have; the APK is already
+        # packaged by then, so they are skipped rather than failing the run.
+        run: |
+          ./gradlew assembleRelease --stacktrace \
+            -x uploadSentryProguardMappingsRelease \
+            -x uploadSentryNativeSymbolsForRelease \
+            -x sentryBundleSourcesRelease
 
       - name: Upload APKs
         if: always()
