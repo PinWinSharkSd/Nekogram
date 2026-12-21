@@ -113,10 +113,14 @@ jobs:
         # The Sentry upload tasks need a Sentry auth token we do not have; the APK is already
         # packaged by then, so they are skipped rather than failing the run.
         run: |
-          ./gradlew assembleRelease --stacktrace \
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --no-daemon \
             -x uploadSentryProguardMappingsRelease \
             -x uploadSentryNativeSymbolsForRelease \
-            -x sentryBundleSourcesRelease
+            -x sentryBundleSourcesRelease 2>&1 | tee /tmp/build.log
+          rc=$?
+          { echo '### Gradle failure tail'; echo '```'; tail -200 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
 
       - name: Upload APKs
         if: always()
