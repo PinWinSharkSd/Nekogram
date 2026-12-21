@@ -1,0 +1,72 @@
+name: Build ULTR mod
+
+# MOD BY @ULTRO_N - builds the personal Nekogram mod APK.
+# Needs two repository secrets: TELEGRAM_APP_ID and TELEGRAM_APP_HASH (from my.telegram.org).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/share/boost
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;37.0.0 ndk;27.3.13750724 platforms;android-37.0 cmake;3.22.1"
+
+      - name: Write local.properties
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
+            # Nekogram's own source ships a working pair in BuildVars.java (APP_ID 4, this hash),
+            # so the build does not need secrets from anyone.
+            APP_ID=4
+            APP_HASH=014b35b6184100b085b0d0572f9b5103
+            echo "No TELEGRAM_APP_ID / TELEGRAM_APP_HASH secrets set - using the pair Nekogram itself ships."
+          fi
+          {
+            echo "storeFile=$GITHUB_WORKSPACE/modsign/keystore.jks"
+            echo "storePassword=ultro2026"
+            echo "keyAlias=ultro"
+            echo "keyPassword=ultro2026"
+            echo "apiId=$APP_ID"
+            echo "apiHash=$APP_HASH"
+            echo "mapsApiKey="
+          } >> local.properties
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.parallel=false' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.workers.max=4' >> ~/.gradle/gradle.properties
+
+      - name: Build release APKs
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: nekogram-ultr
+          path: TMessagesProj_App/build/outputs/apk/release/*.apk
+          retention-days: 30
