@@ -3,6 +3,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:installLocation="auto">
 
-    <application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">
+    <application android:name="org.telegram.messenger.ApplicationLoaderImpl" android:extractNativeLibs="true" tools:replace="name,extractNativeLibs">
     </application>
 </manifest>
