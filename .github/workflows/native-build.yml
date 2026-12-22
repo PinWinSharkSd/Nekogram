@@ -1,0 +1,167 @@
+name: Build ULTRAGRAM from source (arm64)
+
+# Compiles the native libraries from the project's own source with the NDK version the
+# project pins, instead of copying them out of the official APK. The official prebuilt
+# library refuses to start in an APK signed with another key, so a repackage cannot run;
+# a build from source has no such check.
+#
+# arm64 only, because that is the phone this is for.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or commit to build
+        required: false
+        default: main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
+      CCACHE_HARDLINK: "true"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_MAXSIZE: "5G"
+      CCACHE_DIR: /home/runner/.ccache
+      NDK_VERSION: "27.3.13750724"
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android/sdk/ndk
+          sudo apt-get remove -y '^dotnet-.*' '^llvm-.*' 'php.*' '^mongodb-.*' '^mysql-.*' 2>/dev/null || true
+          sudo apt-get autoremove -y || true
+          df -h /
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+
+      - name: Install ccache
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ccache
+          ccache --version | head -1
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-${{ env.NDK_VERSION }}-${{ hashFiles('TMessagesProj/jni/**') }}
+          restore-keys: |
+            ccache-${{ env.NDK_VERSION }}-
+
+      - name: Cache the NDK
+        id: ndk-cache
+        uses: actions/cache@v4
+        with:
+          path: /usr/local/lib/android/sdk/ndk/${{ env.NDK_VERSION }}
+          key: ndk-${{ env.NDK_VERSION }}
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;37.0.0 platforms;android-37.0 cmake;3.22.1"
+          accept-android-sdk-licenses: true
+
+      - name: Install the pinned NDK if it is not cached
+        if: steps.ndk-cache.outputs.cache-hit != 'true'
+        run: |
+          yes | sdkmanager --install "ndk;${NDK_VERSION}"
+          ls /usr/local/lib/android/sdk/ndk/
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Limit the build to arm64-v8a
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('TMessagesProj_App/build.gradle')
+          s = p.read_text()
+          assert 'include "armeabi-v7a", "arm64-v8a"' in s
+          s = s.replace('include "armeabi-v7a", "arm64-v8a"', 'include "arm64-v8a"')
+          s = s.replace('universalApk true', 'universalApk false')
+          p.write_text(s)
+
+          p = pathlib.Path('TMessagesProj/build.gradle')
+          s = p.read_text()
+          s += """
+
+android {
+    defaultConfig {
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+}
+"""
+          p.write_text(s)
+          print('arm64 only')
+          PY
+
+      - name: Write local.properties
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
+            # Nekogram's own source ships a working pair in BuildVars.java.
+            APP_ID=4
+            APP_HASH=014b35b6184100b085b0d0572f9b5103
+            echo "No TELEGRAM_APP_ID / TELEGRAM_APP_HASH secrets set - using the pair Nekogram itself ships."
+          fi
+          {
+            echo "storeFile=$GITHUB_WORKSPACE/modsign/keystore.jks"
+            echo "storePassword=ultro2026"
+            echo "keyAlias=ultro"
+            echo "keyPassword=ultro2026"
+            echo "apiId=$APP_ID"
+            echo "apiHash=$APP_HASH"
+            echo "mapsApiKey="
+          } >> local.properties
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.parallel=true' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.workers.max=4' >> ~/.gradle/gradle.properties
+          echo 'android.native.buildOutput=verbose' >> ~/.gradle/gradle.properties
+
+      - name: Build the release APK
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --no-daemon \
+            -x uploadSentryProguardMappingsRelease \
+            -x uploadSentryNativeSymbolsForRelease \
+            -x sentryBundleSourcesRelease 2>&1 | tee /tmp/build.log
+          rc=$?
+          { echo '### Gradle failure tail'; echo '```'; tail -200 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ccache -s >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
+          exit $rc
+
+      - name: Show what was built
+        if: always()
+        run: |
+          find TMessagesProj_App/build/outputs -name '*.apk' -exec ls -l {} \; || true
+          for f in TMessagesProj_App/build/outputs/apk/release/*.apk; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            unzip -l "$f" | grep -E "lib/" || true
+          done
+
+      - name: Upload the APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultragran-arm64
+          path: TMessagesProj_App/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+          retention-days: 30
