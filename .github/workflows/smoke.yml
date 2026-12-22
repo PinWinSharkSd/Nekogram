@@ -128,20 +128,30 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Upload the built APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-apks
+          path: TMessagesProj_App/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
       - name: Write the on-device smoke script
         run: |
           cat > /tmp/smoke.sh <<'SH'
           set +e
+          adb wait-for-device
+          adb root >/dev/null 2>&1
+          sleep 2
           adb wait-for-device
           adb shell settings put global window_animation_scale 0
 
           echo "############ OFFICIAL 13.4.6 (control) ############"
           adb install -r -t /tmp/Nekogram-13.4.6-7421-x86_64.apk
           adb logcat -c
-          adb shell am start -n tw.nekomimi.nekogram/org.telegram.ui.LaunchActivity
-          sleep 25
+          adb shell am start -W -n tw.nekomimi.nekogram/org.telegram.ui.LaunchActivity
+          sleep 20
           adb shell pidof tw.nekomimi.nekogram || echo "OFFICIAL PROCESS NOT RUNNING"
-          adb shell dumpsys activity activities | grep -E "mResumedActivity" | head -2
           adb exec-out screencap -p > /tmp/screen-official.png
           adb logcat -d > /tmp/logcat-official.txt
           adb shell pm uninstall tw.nekomimi.nekogram
@@ -150,26 +160,34 @@ jobs:
           apk=$(find TMessagesProj_App/build/outputs -name '*x86_64*.apk' | head -1)
           echo "installing $apk"
           adb install -r -t "$apk"
+          echo "=== installed native libs ==="
+          adb shell ls -l /data/app/*/com.ultro.nekogram*/lib/x86_64/ 2>&1 | head -20
           adb logcat -c
-          adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
-          sleep 25
-          echo "=== process ==="
-          adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING"
+          echo "=== am start -W ==="
+          adb shell am start -W -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
+          sleep 10
+          echo "=== pid at 10s ==="
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 10s"
+          echo "=== crash buffer ==="
+          adb logcat -b crash -d | tail -30
+          echo "=== dmesg oom ==="
+          adb shell dmesg | grep -i -E "killed process|lowmemory|out of memory|oom" | tail -15
+          echo "=== meminfo ==="
+          adb shell cat /proc/meminfo | head -4
           echo "=== resumed activity ==="
           adb shell dumpsys activity activities | grep -E "mResumedActivity|mFocusedApp" | head -3
           adb exec-out screencap -p > /tmp/screen.png
           sleep 12
           adb exec-out screencap -p > /tmp/screen2.png
-          adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING AT 40s"
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 40s"
           adb logcat -d > /tmp/logcat.txt
           adb logcat -b events -d > /tmp/events.txt
-          adb shell dumpsys dropbox --print > /tmp/dropbox.txt
           echo "=== crash / fatal in logcat ==="
           grep -n -A30 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -120
+          echo "=== linker / native / dlopen ==="
+          grep -i -E "linker|dlopen|UnsatisfiedLink|nativeLibrary" /tmp/logcat.txt | tail -20
           echo "=== who killed it (events) ==="
-          grep -E "am_kill|am_proc_died|am_crash|am_anr" /tmp/events.txt | tail -20
-          echo "=== official crash check ==="
-          grep -n -E "FATAL EXCEPTION|Fatal signal|am_proc_died" /tmp/logcat-official.txt | head -10
+          grep -E "am_kill|am_proc_died|am_crash|am_anr" /tmp/events.txt | tail -15
           SH
           chmod +x /tmp/smoke.sh
           echo written
