@@ -95,16 +95,8 @@ jobs:
 
           p = pathlib.Path('TMessagesProj/build.gradle')
           s = p.read_text()
-          s += """
-
-android {
-    defaultConfig {
-        ndk {
-            abiFilters 'arm64-v8a'
-        }
-    }
-}
-"""
+          extra = "\nandroid {\n    defaultConfig {\n        ndk {\n            abiFilters 'arm64-v8a'\n        }\n    }\n}\n"
+          s += extra
           p.write_text(s)
           print('arm64 only')
           PY
