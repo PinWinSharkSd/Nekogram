@@ -114,16 +114,20 @@ public class NativeLoader {
         if (nativeLoaded) {
             return;
         }
+        android.util.Log.i("ULTRADBG", "N1 initNativeLibs entry abi=" + getAbiFolder() + " libdir=" + getNativeLibraryDir(context) + " src=" + context.getApplicationInfo().sourceDir);
 
         try {
             try {
+                android.util.Log.i("ULTRADBG", "N2 before System.loadLibrary(tmessages.49)");
                 System.loadLibrary(LIB_NAME);
+                android.util.Log.i("ULTRADBG", "N3 loadLibrary ok");
                 nativeLoaded = true;
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d("loaded normal lib");
                 }
                 return;
             } catch (Error e) {
+                android.util.Log.i("ULTRADBG", "N4 loadLibrary failed: " + e);
                 FileLog.e(e);
                 log.append("128: ").append(e).append("\n");
             }
@@ -153,7 +157,9 @@ public class NativeLoader {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("Load local lib");
                     }
+                    android.util.Log.i("ULTRADBG", "N5 before System.load(local file)");
                     System.load(destLocalFile.getAbsolutePath());
+                    android.util.Log.i("ULTRADBG", "N6 local load ok");
                     nativeLoaded = true;
                     return;
                 } catch (Error e) {
@@ -177,9 +183,11 @@ public class NativeLoader {
         }
 
         try {
+            android.util.Log.i("ULTRADBG", "N7 final loadLibrary attempt");
             System.loadLibrary(LIB_NAME);
             nativeLoaded = true;
         } catch (Error e) {
+            android.util.Log.i("ULTRADBG", "N8 final loadLibrary failed: " + e);
             FileLog.e(e);
             log.append("184: ").append(e).append("\n");
         }
