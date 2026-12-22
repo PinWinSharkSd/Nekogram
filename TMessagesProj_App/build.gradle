@@ -68,6 +68,7 @@ android {
         }
 
         release {
+            debuggable true
             minifyEnabled true
             shrinkResources true
             vcsInfo.include false
