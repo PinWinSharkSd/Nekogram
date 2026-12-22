@@ -315,7 +315,8 @@ public class ApplicationLoader extends Application {
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
-        AnalyticsHelper.start(this);
+        // Analytics (Firebase + Sentry) disabled for this build: it must not run at launch.
+        // AnalyticsHelper.start(this);
         CronetHelper.init(this);
 
         if (BuildVars.LOGS_ENABLED) {
