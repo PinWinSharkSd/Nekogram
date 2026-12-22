@@ -114,10 +114,7 @@ jobs:
       - name: Build release APKs
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace --no-daemon \
-            -x uploadSentryProguardMappingsRelease \
-            -x uploadSentryNativeSymbolsForRelease \
-            -x sentryBundleSourcesRelease 2>&1 | tee /tmp/build.log
+          ./gradlew assembleRelease --stacktrace --no-daemon 2>&1 | tee /tmp/build.log
           { echo '### Gradle tail'; echo '```'; tail -100 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "=== apk outputs ==="
           find TMessagesProj_App/build/outputs -name '*.apk' -exec ls -l {} \;
