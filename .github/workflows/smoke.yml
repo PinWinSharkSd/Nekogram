@@ -203,7 +203,11 @@ jobs:
           timeout 20 adb wait-for-device 2>&1
           echo "=== tombstones ==="
           timeout 20 adb shell ls -l /data/tombstones 2>&1 | tail -10
-          timeout 30 adb shell 'cat /data/tombstones/tombstone_00 2>/dev/null' 2>&1 | tail -120
+          timeout 30 adb shell 'for f in /data/tombstones/tombstone_*; do echo "== $f"; head -40 "$f"; done' 2>&1 | head -160
+          echo "=== tombstones naming our package ==="
+          timeout 30 adb shell 'grep -l com.ultro /data/tombstones/* 2>/dev/null' 2>&1 | head -5
+          echo "=== tombstone headers for ours ==="
+          timeout 30 adb shell 'grep -h -E "pid: |signal [0-9]+|Cmdline|Abort message|>>>" /data/tombstones/* 2>/dev/null' 2>&1 | head -40
           echo "=== dmesg tail ==="
           timeout 20 adb shell dmesg 2>&1 | tail -40
           SH
