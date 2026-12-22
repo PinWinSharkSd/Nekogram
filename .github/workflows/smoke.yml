@@ -146,7 +146,7 @@ jobs:
           echo "############ OFFICIAL 13.4.6 (control) ############"
           adb install -r -t /tmp/Nekogram-13.4.6-7421-x86_64.apk
           adb logcat -c
-          adb shell am start -W -n tw.nekomimi.nekogram/org.telegram.ui.LaunchActivity
+          timeout 30 adb shell am start -n tw.nekomimi.nekogram/org.telegram.ui.LaunchActivity
           sleep 20
           adb shell pidof tw.nekomimi.nekogram || echo "OFFICIAL PROCESS NOT RUNNING"
           adb exec-out screencap -p > /tmp/screen-official.png
@@ -161,7 +161,7 @@ jobs:
           adb shell ls -l /data/app/*/com.ultro.nekogram*/lib/x86_64/ 2>&1 | head -20
           adb logcat -c
           echo "=== am start -W ==="
-          adb shell am start -W -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
+          timeout 30 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
           sleep 10
           echo "=== pid at 10s ==="
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 10s"
@@ -196,7 +196,7 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -no-snapshot -memory 3072 -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash /tmp/smoke.sh
 
       - name: Upload logcat and screenshot
