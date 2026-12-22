@@ -152,6 +152,10 @@ jobs:
           adb shell cmd package resolve-activity --brief com.ultro.nekogram | tail -2
           echo "=== screenshot ==="
           adb exec-out screencap -p > /tmp/screen.png && ls -l /tmp/screen.png
+          sleep 15
+          echo "=== second screenshot ==="
+          adb exec-out screencap -p > /tmp/screen2.png && ls -l /tmp/screen2.png
+          adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING AT 50s"
           echo "=== crash / fatal in logcat ==="
           adb logcat -d > /tmp/logcat.txt
           grep -n -A40 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -200
@@ -178,4 +182,5 @@ jobs:
           path: |
             /tmp/logcat.txt
             /tmp/screen.png
+            /tmp/screen2.png
           if-no-files-found: warn
