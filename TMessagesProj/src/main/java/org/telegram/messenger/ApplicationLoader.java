@@ -325,7 +325,7 @@ public class ApplicationLoader extends Application {
         android.util.Log.i("ULTRADBG", "C before analytics");
         AnalyticsHelper.start(this);
         android.util.Log.i("ULTRADBG", "D after analytics");
-        CronetHelper.init(this);
+        android.util.Log.i("ULTRADBG", "E0 cronet disabled"); // CronetHelper.init(this);
         android.util.Log.i("ULTRADBG", "E after cronet");
 
         if (BuildVars.LOGS_ENABLED) {
