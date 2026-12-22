@@ -141,9 +141,6 @@ jobs:
           cat > /tmp/smoke.sh <<'SH'
           set +e
           adb wait-for-device
-          adb root >/dev/null 2>&1
-          sleep 2
-          adb wait-for-device
           adb shell settings put global window_animation_scale 0
 
           echo "############ OFFICIAL 13.4.6 (control) ############"
@@ -199,7 +196,7 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -no-snapshot -memory 3072 -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash /tmp/smoke.sh
 
       - name: Upload logcat and screenshot
