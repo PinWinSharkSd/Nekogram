@@ -1,7 +1,8 @@
 name: Smoke test on Android 9 emulator
 
 # Builds an x86_64 copy of the same source and actually launches it on an API 28 emulator,
-# then dumps logcat. Used to get a real stack trace for a launch crash without a phone.
+# then dumps logcat, the resumed activity and a screenshot.
+# Used to prove the app opens without needing the user's phone.
 
 on:
   workflow_dispatch:
@@ -118,6 +119,8 @@ jobs:
             -x uploadSentryNativeSymbolsForRelease \
             -x sentryBundleSourcesRelease 2>&1 | tee /tmp/build.log
           { echo '### Gradle tail'; echo '```'; tail -100 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "=== apk outputs ==="
+          find TMessagesProj_App/build/outputs -name '*.apk' -exec ls -l {} \;
 
       - name: Enable KVM
         run: |
@@ -137,7 +140,11 @@ jobs:
             set +e
             adb wait-for-device
             adb shell settings put global window_animation_scale 0
-            apk=$(ls TMessagesProj_App/build/outputs/apk/release/*x86_64*.apk | head -1)
+            echo "=== outputs ==="
+            ls -l TMessagesProj_App/build/outputs/apk/release/ || true
+            apk=$(find TMessagesProj_App/build/outputs -name '*x86_64*.apk' | head -1)
+            if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*universal*.apk' | head -1); fi
+            if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*.apk' | head -1); fi
             echo "installing $apk"
             adb install -r -t "$apk"
             adb logcat -c
@@ -145,15 +152,23 @@ jobs:
             sleep 30
             echo "=== process ==="
             adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING"
+            echo "=== resumed activity ==="
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|mFocusedApp" | head -5
+            echo "=== package ==="
+            adb shell cmd package resolve-activity --brief com.ultro.nekogram | tail -2
+            echo "=== screenshot ==="
+            adb exec-out screencap -p > /tmp/screen.png && ls -l /tmp/screen.png
             echo "=== crash / fatal in logcat ==="
             adb logcat -d > /tmp/logcat.txt
             grep -n -A40 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -200
             grep -n -E "ULTRAGRAM|com.ultro.nekogram" /tmp/logcat.txt | tail -40
 
-      - name: Upload logcat
+      - name: Upload logcat and screenshot
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: logcat
-          path: /tmp/logcat.txt
+          name: smoke-output
+          path: |
+            /tmp/logcat.txt
+            /tmp/screen.png
           if-no-files-found: warn
