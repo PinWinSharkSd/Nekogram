@@ -128,6 +128,38 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Write the on-device smoke script
+        run: |
+          cat > /tmp/smoke.sh <<'SH'
+          set +e
+          adb wait-for-device
+          adb shell settings put global window_animation_scale 0
+          echo "=== outputs ==="
+          ls -l TMessagesProj_App/build/outputs/apk/release/ || true
+          apk=$(find TMessagesProj_App/build/outputs -name '*x86_64*.apk' | head -1)
+          if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*universal*.apk' | head -1); fi
+          if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*.apk' | head -1); fi
+          echo "installing $apk"
+          adb install -r -t "$apk"
+          adb logcat -c
+          adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
+          sleep 35
+          echo "=== process ==="
+          adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING"
+          echo "=== resumed activity ==="
+          adb shell dumpsys activity activities | grep -E "mResumedActivity|mFocusedApp" | head -5
+          echo "=== package ==="
+          adb shell cmd package resolve-activity --brief com.ultro.nekogram | tail -2
+          echo "=== screenshot ==="
+          adb exec-out screencap -p > /tmp/screen.png && ls -l /tmp/screen.png
+          echo "=== crash / fatal in logcat ==="
+          adb logcat -d > /tmp/logcat.txt
+          grep -n -A40 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -200
+          grep -n -E "ULTRAGRAM|com.ultro.nekogram" /tmp/logcat.txt | tail -40
+          SH
+          chmod +x /tmp/smoke.sh
+          echo written
+
       - name: Launch on API 28 emulator and capture logcat
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -136,32 +168,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set +e
-            adb wait-for-device
-            adb shell settings put global window_animation_scale 0
-            echo "=== outputs ==="
-            ls -l TMessagesProj_App/build/outputs/apk/release/ || true
-            apk=$(find TMessagesProj_App/build/outputs -name '*x86_64*.apk' | head -1)
-            if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*universal*.apk' | head -1); fi
-            if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*.apk' | head -1); fi
-            echo "installing $apk"
-            adb install -r -t "$apk"
-            adb logcat -c
-            adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
-            sleep 30
-            echo "=== process ==="
-            adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING"
-            echo "=== resumed activity ==="
-            adb shell dumpsys activity activities | grep -E "mResumedActivity|mFocusedApp" | head -5
-            echo "=== package ==="
-            adb shell cmd package resolve-activity --brief com.ultro.nekogram | tail -2
-            echo "=== screenshot ==="
-            adb exec-out screencap -p > /tmp/screen.png && ls -l /tmp/screen.png
-            echo "=== crash / fatal in logcat ==="
-            adb logcat -d > /tmp/logcat.txt
-            grep -n -A40 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -200
-            grep -n -E "ULTRAGRAM|com.ultro.nekogram" /tmp/logcat.txt | tail -40
+          script: bash /tmp/smoke.sh
 
       - name: Upload logcat and screenshot
         if: always()
