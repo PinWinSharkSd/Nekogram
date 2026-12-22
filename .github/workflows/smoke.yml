@@ -157,6 +157,12 @@ jobs:
           apk=$(find TMessagesProj_App/build/outputs -name '*x86_64*.apk' | head -1)
           echo "installing $apk"
           adb install -r -t "$apk"
+          echo "=== manifest flags (ours) ==="
+          aapt2 dump xmltree --file AndroidManifest.xml "$apk" 2>/dev/null | grep -i -E "extractNativeLibs|debuggable" | head -5
+          echo "=== manifest flags (official) ==="
+          aapt2 dump xmltree --file AndroidManifest.xml /tmp/Nekogram-13.4.6-7421-x86_64.apk 2>/dev/null | grep -i -E "extractNativeLibs|debuggable" | head -5
+          echo "=== package info ==="
+          adb shell dumpsys package com.ultro.nekogram | grep -i -E "primaryCpuAbi|codePath|versionName" | head -5
           echo "=== installed native libs ==="
           adb shell ls -l /data/app/*/com.ultro.nekogram*/lib/x86_64/ 2>&1 | head -20
           adb logcat -c
