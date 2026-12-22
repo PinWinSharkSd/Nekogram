@@ -183,6 +183,12 @@ jobs:
           grep -n -A30 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -120
           echo "=== linker / native / dlopen ==="
           grep -i -E "linker|dlopen|UnsatisfiedLink|nativeLibrary" /tmp/logcat.txt | tail -20
+          echo "=== app private files (run-as) ==="
+          adb shell run-as com.ultro.nekogram ls -R /data/data/com.ultro.nekogram/files 2>&1 | head -30
+          echo "=== app log file tail ==="
+          adb shell run-as com.ultro.nekogram sh -c 'cat /data/data/com.ultro.nekogram/files/logs/*.txt' 2>&1 | tail -80
+          echo "=== tmessages logcat ==="
+          grep -i "tmessages" /tmp/logcat.txt | tail -60
           echo "=== who killed it (events) ==="
           grep -E "am_kill|am_proc_died|am_crash|am_anr" /tmp/events.txt | tail -15
           SH
