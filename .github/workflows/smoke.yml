@@ -134,32 +134,42 @@ jobs:
           set +e
           adb wait-for-device
           adb shell settings put global window_animation_scale 0
-          echo "=== outputs ==="
-          ls -l TMessagesProj_App/build/outputs/apk/release/ || true
+
+          echo "############ OFFICIAL 13.4.6 (control) ############"
+          adb install -r -t /tmp/Nekogram-13.4.6-7421-x86_64.apk
+          adb logcat -c
+          adb shell am start -n tw.nekomimi.nekogram/org.telegram.ui.LaunchActivity
+          sleep 25
+          adb shell pidof tw.nekomimi.nekogram || echo "OFFICIAL PROCESS NOT RUNNING"
+          adb shell dumpsys activity activities | grep -E "mResumedActivity" | head -2
+          adb exec-out screencap -p > /tmp/screen-official.png
+          adb logcat -d > /tmp/logcat-official.txt
+          adb shell pm uninstall tw.nekomimi.nekogram
+
+          echo "############ OURS ############"
           apk=$(find TMessagesProj_App/build/outputs -name '*x86_64*.apk' | head -1)
-          if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*universal*.apk' | head -1); fi
-          if [ -z "$apk" ]; then apk=$(find TMessagesProj_App/build/outputs -name '*.apk' | head -1); fi
           echo "installing $apk"
           adb install -r -t "$apk"
           adb logcat -c
           adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
-          sleep 35
+          sleep 25
           echo "=== process ==="
           adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING"
           echo "=== resumed activity ==="
-          adb shell dumpsys activity activities | grep -E "mResumedActivity|mFocusedApp" | head -5
-          echo "=== package ==="
-          adb shell cmd package resolve-activity --brief com.ultro.nekogram | tail -2
-          echo "=== screenshot ==="
-          adb exec-out screencap -p > /tmp/screen.png && ls -l /tmp/screen.png
-          sleep 15
-          echo "=== second screenshot ==="
-          adb exec-out screencap -p > /tmp/screen2.png && ls -l /tmp/screen2.png
-          adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING AT 50s"
-          echo "=== crash / fatal in logcat ==="
+          adb shell dumpsys activity activities | grep -E "mResumedActivity|mFocusedApp" | head -3
+          adb exec-out screencap -p > /tmp/screen.png
+          sleep 12
+          adb exec-out screencap -p > /tmp/screen2.png
+          adb shell pidof com.ultro.nekogram || echo "PROCESS NOT RUNNING AT 40s"
           adb logcat -d > /tmp/logcat.txt
-          grep -n -A40 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -200
-          grep -n -E "ULTRAGRAM|com.ultro.nekogram" /tmp/logcat.txt | tail -40
+          adb logcat -b events -d > /tmp/events.txt
+          adb shell dumpsys dropbox --print > /tmp/dropbox.txt
+          echo "=== crash / fatal in logcat ==="
+          grep -n -A30 -E "FATAL EXCEPTION|AndroidRuntime|Fatal signal|libc.*SIGSEGV|DEBUG   :" /tmp/logcat.txt | head -120
+          echo "=== who killed it (events) ==="
+          grep -E "am_kill|am_proc_died|am_crash|am_anr" /tmp/events.txt | tail -20
+          echo "=== official crash check ==="
+          grep -n -E "FATAL EXCEPTION|Fatal signal|am_proc_died" /tmp/logcat-official.txt | head -10
           SH
           chmod +x /tmp/smoke.sh
           echo written
@@ -181,6 +191,10 @@ jobs:
           name: smoke-output
           path: |
             /tmp/logcat.txt
+            /tmp/logcat-official.txt
+            /tmp/events.txt
+            /tmp/dropbox.txt
             /tmp/screen.png
             /tmp/screen2.png
+            /tmp/screen-official.png
           if-no-files-found: warn
