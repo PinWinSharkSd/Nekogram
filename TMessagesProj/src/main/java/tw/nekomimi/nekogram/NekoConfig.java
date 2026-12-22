@@ -11,7 +11,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.ui.ActionBar.Theme;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -143,27 +142,6 @@ public class NekoConfig {
     public static boolean useSystemEmoji = false;
     public static boolean voiceEnhancements = false;
 
-    // === MOD BY @ULTRO_N - ghost mode ===
-    public static boolean ghostNoRead = false;
-    public static boolean ghostNoReadStories = false;
-    public static boolean ghostNoOnline = false;
-    public static boolean ghostNoTyping = false;
-    public static boolean ghostNoUpload = false;
-    public static boolean ghostAutoOffline = false;
-    public static boolean ghostReadOnInteract = false;
-    public static boolean ghostIndicator = true;
-
-    public static boolean ghostLockNoRead = false;
-    public static boolean ghostLockNoReadStories = false;
-    public static boolean ghostLockNoOnline = false;
-    public static boolean ghostLockNoTyping = false;
-    public static boolean ghostLockNoUpload = false;
-    public static boolean ghostLockAutoOffline = false;
-    public static boolean ghostLockReadOnInteract = false;
-
-    public static final HashSet<Long> ghostExceptions = new HashSet<>();
-    // === MOD BY @ULTRO_N ===
-
     public static String cfAccountID = "";
     public static String cfApiToken = "";
     public static String externalTranslationProvider;
@@ -270,33 +248,6 @@ public class NekoConfig {
             unmuteVideosWithVolumeButtons = preferences.getBoolean("unmuteVideosWithVolumeButtons", true);
             useSystemEmoji = preferences.getBoolean("useSystemEmoji", false);
             voiceEnhancements = preferences.getBoolean("voiceEnhancements", false);
-
-            // === MOD BY @ULTRO_N - ghost mode ===
-            ghostNoRead = preferences.getBoolean("ghostNoRead", false);
-            ghostNoReadStories = preferences.getBoolean("ghostNoReadStories", false);
-            ghostNoOnline = preferences.getBoolean("ghostNoOnline", false);
-            ghostNoTyping = preferences.getBoolean("ghostNoTyping", false);
-            ghostNoUpload = preferences.getBoolean("ghostNoUpload", false);
-            ghostAutoOffline = preferences.getBoolean("ghostAutoOffline", false);
-            ghostReadOnInteract = preferences.getBoolean("ghostReadOnInteract", false);
-            ghostIndicator = preferences.getBoolean("ghostIndicator", true);
-
-            ghostLockNoRead = preferences.getBoolean("ghostLockNoRead", false);
-            ghostLockNoReadStories = preferences.getBoolean("ghostLockNoReadStories", false);
-            ghostLockNoOnline = preferences.getBoolean("ghostLockNoOnline", false);
-            ghostLockNoTyping = preferences.getBoolean("ghostLockNoTyping", false);
-            ghostLockNoUpload = preferences.getBoolean("ghostLockNoUpload", false);
-            ghostLockAutoOffline = preferences.getBoolean("ghostLockAutoOffline", false);
-            ghostLockReadOnInteract = preferences.getBoolean("ghostLockReadOnInteract", false);
-
-            ghostExceptions.clear();
-            for (String ghostException : preferences.getStringSet("ghostExceptions", Collections.<String>emptySet())) {
-                try {
-                    ghostExceptions.add(Long.parseLong(ghostException));
-                } catch (Exception ignore) {
-                }
-            }
-            // === MOD BY @ULTRO_N ===
             cfAccountID = preferences.getString("cfAccountID", "");
             cfApiToken = preferences.getString("cfApiToken", "");
             externalTranslationProvider = preferences.getString("externalTranslationProvider", null);
@@ -1231,158 +1182,6 @@ public class NekoConfig {
         restrictedLanguages = value;
         preferences.edit().putStringSet("restrictedLanguages", value).apply();
     }
-
-    // === MOD BY @ULTRO_N - ghost mode ===
-
-    public static boolean isGhostActive() {
-        return ghostNoRead || ghostNoReadStories || ghostNoOnline || ghostNoTyping
-                || ghostNoUpload || ghostAutoOffline || ghostReadOnInteract;
-    }
-
-    public static void toggleGhostAll() {
-        boolean enable = !isGhostActive();
-        if (!ghostLockNoRead) setGhostNoRead(enable);
-        if (!ghostLockNoReadStories) setGhostNoReadStories(enable);
-        if (!ghostLockNoOnline) setGhostNoOnline(enable);
-        if (!ghostLockNoTyping) setGhostNoTyping(enable);
-        if (!ghostLockNoUpload) setGhostNoUpload(enable);
-        if (!ghostLockAutoOffline) setGhostAutoOffline(enable);
-        if (!ghostLockReadOnInteract) setGhostReadOnInteract(enable);
-    }
-
-    public static void setGhostNoRead(boolean value) {
-        ghostNoRead = value;
-        preferences.edit().putBoolean("ghostNoRead", value).apply();
-    }
-
-    public static void toggleGhostNoRead() {
-        setGhostNoRead(!ghostNoRead);
-    }
-
-    public static void setGhostNoReadStories(boolean value) {
-        ghostNoReadStories = value;
-        preferences.edit().putBoolean("ghostNoReadStories", value).apply();
-    }
-
-    public static void toggleGhostNoReadStories() {
-        setGhostNoReadStories(!ghostNoReadStories);
-    }
-
-    public static void setGhostNoOnline(boolean value) {
-        ghostNoOnline = value;
-        preferences.edit().putBoolean("ghostNoOnline", value).apply();
-    }
-
-    public static void toggleGhostNoOnline() {
-        setGhostNoOnline(!ghostNoOnline);
-    }
-
-    public static void setGhostNoTyping(boolean value) {
-        ghostNoTyping = value;
-        preferences.edit().putBoolean("ghostNoTyping", value).apply();
-    }
-
-    public static void toggleGhostNoTyping() {
-        setGhostNoTyping(!ghostNoTyping);
-    }
-
-    public static void setGhostNoUpload(boolean value) {
-        ghostNoUpload = value;
-        preferences.edit().putBoolean("ghostNoUpload", value).apply();
-    }
-
-    public static void toggleGhostNoUpload() {
-        setGhostNoUpload(!ghostNoUpload);
-    }
-
-    public static void setGhostAutoOffline(boolean value) {
-        ghostAutoOffline = value;
-        preferences.edit().putBoolean("ghostAutoOffline", value).apply();
-    }
-
-    public static void toggleGhostAutoOffline() {
-        setGhostAutoOffline(!ghostAutoOffline);
-    }
-
-    public static void setGhostReadOnInteract(boolean value) {
-        ghostReadOnInteract = value;
-        preferences.edit().putBoolean("ghostReadOnInteract", value).apply();
-    }
-
-    public static void toggleGhostReadOnInteract() {
-        setGhostReadOnInteract(!ghostReadOnInteract);
-    }
-
-    public static void toggleGhostIndicator() {
-        ghostIndicator = !ghostIndicator;
-        preferences.edit().putBoolean("ghostIndicator", ghostIndicator).apply();
-    }
-
-    public static void toggleGhostLockNoRead() {
-        ghostLockNoRead = !ghostLockNoRead;
-        preferences.edit().putBoolean("ghostLockNoRead", ghostLockNoRead).apply();
-    }
-
-    public static void toggleGhostLockNoReadStories() {
-        ghostLockNoReadStories = !ghostLockNoReadStories;
-        preferences.edit().putBoolean("ghostLockNoReadStories", ghostLockNoReadStories).apply();
-    }
-
-    public static void toggleGhostLockNoOnline() {
-        ghostLockNoOnline = !ghostLockNoOnline;
-        preferences.edit().putBoolean("ghostLockNoOnline", ghostLockNoOnline).apply();
-    }
-
-    public static void toggleGhostLockNoTyping() {
-        ghostLockNoTyping = !ghostLockNoTyping;
-        preferences.edit().putBoolean("ghostLockNoTyping", ghostLockNoTyping).apply();
-    }
-
-    public static void toggleGhostLockNoUpload() {
-        ghostLockNoUpload = !ghostLockNoUpload;
-        preferences.edit().putBoolean("ghostLockNoUpload", ghostLockNoUpload).apply();
-    }
-
-    public static void toggleGhostLockAutoOffline() {
-        ghostLockAutoOffline = !ghostLockAutoOffline;
-        preferences.edit().putBoolean("ghostLockAutoOffline", ghostLockAutoOffline).apply();
-    }
-
-    public static void toggleGhostLockReadOnInteract() {
-        ghostLockReadOnInteract = !ghostLockReadOnInteract;
-        preferences.edit().putBoolean("ghostLockReadOnInteract", ghostLockReadOnInteract).apply();
-    }
-
-    public static ArrayList<Long> getGhostExceptions() {
-        ArrayList<Long> list = new ArrayList<>(ghostExceptions);
-        Collections.sort(list);
-        return list;
-    }
-
-    public static boolean isGhostException(long dialogId) {
-        return ghostExceptions.contains(dialogId);
-    }
-
-    public static void addGhostException(long dialogId) {
-        if (ghostExceptions.add(dialogId)) {
-            saveGhostExceptions();
-        }
-    }
-
-    public static void removeGhostException(long dialogId) {
-        if (ghostExceptions.remove(dialogId)) {
-            saveGhostExceptions();
-        }
-    }
-
-    private static void saveGhostExceptions() {
-        HashSet<String> values = new HashSet<>();
-        for (Long dialogId : ghostExceptions) {
-            values.add(String.valueOf(dialogId));
-        }
-        preferences.edit().putStringSet("ghostExceptions", values).apply();
-    }
-    // === MOD BY @ULTRO_N ===
 
     public static int getNotificationColor() {
         if (accentAsNotificationColor) {
