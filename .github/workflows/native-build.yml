@@ -82,6 +82,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Derive the integrity constants from the signing keystore
+        run: python3 tools/sigconst.py modsign/keystore.jks
+
       - name: Limit the build to arm64-v8a
         run: |
           python3 - <<'PY'
@@ -138,6 +141,10 @@ jobs:
           { echo '### Gradle failure tail'; echo '```'; tail -200 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           ccache -s >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
           exit $rc
+
+      - name: Check the built APK's certificate against colorado.h
+        run: |
+          python3 tools/verify-sigconst.py TMessagesProj_App/build/outputs/apk/release
 
       - name: Show what was built
         if: always()
