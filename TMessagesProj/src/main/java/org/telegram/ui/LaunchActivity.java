@@ -411,6 +411,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        android.util.Log.i("ULTRADBG", "LAUNCH onCreate start");
         isActive = true;
         activeInstanceCount++;
         if (BuildVars.DEBUG_VERSION) {

@@ -199,7 +199,10 @@ public class ApplicationLoader extends Application {
             return;
         }
         applicationInited = true;
+
+        android.util.Log.i("ULTRADBG", "F before native libs");
         NativeLoader.initNativeLibs(ApplicationLoader.applicationContext);
+        android.util.Log.i("ULTRADBG", "G after native libs");
 
         try {
             LocaleController.getInstance(); //TODO improve
@@ -307,6 +310,7 @@ public class ApplicationLoader extends Application {
         }
 
         super.onCreate();
+        android.util.Log.i("ULTRADBG", "A after super.onCreate");
 
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
@@ -314,9 +318,15 @@ public class ApplicationLoader extends Application {
         }
 
         // AndroidUtilities must be initialized before FileLog
+
+        android.util.Log.i("ULTRADBG", "B after isEngineProcess");
         final String helloWorld = AndroidUtilities.getHelloWorld();
+
+        android.util.Log.i("ULTRADBG", "C before analytics");
         AnalyticsHelper.start(this);
+        android.util.Log.i("ULTRADBG", "D after analytics");
         CronetHelper.init(this);
+        android.util.Log.i("ULTRADBG", "E after cronet");
 
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d(helloWorld);
@@ -352,6 +362,7 @@ public class ApplicationLoader extends Application {
 
         try {
             ConnectionsManager.native_setJava(false);
+        android.util.Log.i("ULTRADBG", "H after native_setJava");
         } catch (UnsatisfiedLinkError error) {
             throw new RuntimeException("can't load native libraries " +  Build.CPU_ABI + " lookup folder " + NativeLoader.getAbiFolder());
         }
@@ -383,13 +394,19 @@ public class ApplicationLoader extends Application {
             FileLog.d("load libs time = " + (SystemClock.elapsedRealtime() - startTime));
         }
 
+
+        android.util.Log.i("ULTRADBG", "I after foreground detector");
         applicationHandler = new Handler(applicationContext.getMainLooper());
+        android.util.Log.i("ULTRADBG", "J after handler");
 
         AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
         countDownLatch.countDown();
 
+
+        android.util.Log.i("ULTRADBG", "K after countdown");
         LauncherIconController.tryFixLauncherIconIfNeeded();
         ProxyRotationController.init();
+        android.util.Log.i("ULTRADBG", "L onCreate end");
 
         //if (BuildConfig.DEBUG_PRIVATE_VERSION) {
         //    Choreographer60FpsContent.getInstance().addFrameCallback(debugEverySecondChecks, 1);
