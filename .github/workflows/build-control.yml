@@ -1,0 +1,132 @@
+name: Build ULTR control (mod disabled)
+
+# Same source and same mod as mod-build.yml, but the Java layer is compiled against the
+# native libraries taken from the official 13.4.6 APK instead of rebuilding the NDK part.
+# That is what makes it fit inside a standard 4-core GitHub runner.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 1
+
+      - name: Fetch only the submodules the Java build needs
+        run: |
+          git submodule update --init --depth 1 TMessagesProj_Modules/media
+          git submodule update --init --depth 1 TMessagesProj_Modules/jlatexmath
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;37.0.0 platforms;android-37.0"
+
+      - name: Write local.properties
+        run: |
+          {
+            echo "storeFile=$GITHUB_WORKSPACE/modsign/keystore.jks"
+            echo "storePassword=ultro2026"
+            echo "keyAlias=ultro"
+            echo "keyPassword=ultro2026"
+            echo "apiId=4"
+            echo "apiHash=014b35b6184100b085b0d0572f9b5103"
+            echo "mapsApiKey="
+          } >> local.properties
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.parallel=false' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.workers.max=4' >> ~/.gradle/gradle.properties
+
+      - name: Drop the NDK build, use the shipped native libraries
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          def drop_blocks(text, marker):
+              out = text
+              while True:
+                  i = out.find(marker)
+                  if i == -1:
+                      return out
+                  j = out.index('{', i)
+                  depth = 0
+                  k = j
+                  while k < len(out):
+                      if out[k] == '{':
+                          depth += 1
+                      elif out[k] == '}':
+                          depth -= 1
+                          if depth == 0:
+                              break
+                      k += 1
+                  # swallow the rest of the line and one following blank line
+                  end = k + 1
+                  while end < len(out) and out[end] in ' \t':
+                      end += 1
+                  if end < len(out) and out[end] == '\n':
+                      end += 1
+                  if end < len(out) and out[end] == '\n':
+                      end += 1
+                  out = out[:i] + out[end:]
+
+          p = pathlib.Path('TMessagesProj/build.gradle')
+          s = p.read_text()
+          s = drop_blocks(s, 'externalNativeBuild {')
+          p.write_text(s)
+          print('externalNativeBuild occurrences left:', s.count('externalNativeBuild'))
+
+          p2 = pathlib.Path('TMessagesProj_App/build.gradle')
+          s2 = p2.read_text()
+          s2 = s2.replace("            ndk.debugSymbolLevel 'FULL'\n", "")
+          p2.write_text(s2)
+          print('debugSymbolLevel occurrences left:', s2.count('debugSymbolLevel'))
+          PY
+
+      - name: Take the native libraries from the official 13.4.6 APKs
+        run: |
+          set -e
+          base=https://github.com/Nekogram/Nekogram/releases/download/v13.4.6
+          for abi in arm64-v8a armeabi-v7a; do
+            mkdir -p "TMessagesProj/src/main/jniLibs/${abi}"
+            apk="/tmp/Nekogram-13.4.6-7421-${abi}.apk"
+            curl -sSL -o "$apk" "${base}/Nekogram-13.4.6-7421-${abi}.apk"
+            unzip -o -j "$apk" "lib/${abi}/libtmessages.49.so" "lib/${abi}/libtwidget.so" -d "TMessagesProj/src/main/jniLibs/${abi}"
+          done
+          ls -l TMessagesProj/src/main/jniLibs/*/
+
+      - name: Build release APKs
+        # The Sentry upload tasks need a Sentry auth token we do not have; the APK is already
+        # packaged by then, so they are skipped rather than failing the run.
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --no-daemon \
+            -x uploadSentryProguardMappingsRelease \
+            -x uploadSentryNativeSymbolsForRelease \
+            -x sentryBundleSourcesRelease 2>&1 | tee /tmp/build.log
+          rc=$?
+          { echo '### Gradle failure tail'; echo '```'; tail -200 /tmp/build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+
+      - name: Upload APKs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nekogram-ultr-control
+          path: TMessagesProj_App/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+          retention-days: 30
