@@ -116,6 +116,21 @@ public class NativeLoader {
         }
         android.util.Log.i("ULTRADBG", "N1 initNativeLibs entry abi=" + getAbiFolder() + " libdir=" + getNativeLibraryDir(context) + " src=" + context.getApplicationInfo().sourceDir);
 
+        // TEMP: bypass System.loadLibrary and load a copy unpacked from the APK instead.
+        try {
+            File ddir = new File(context.getFilesDir(), "lib");
+            ddir.mkdirs();
+            File df = new File(ddir, LOCALE_LIB_SO_NAME);
+            android.util.Log.i("ULTRADBG", "P1 loading via unpacked copy");
+            if (loadFromZip(context, ddir, df, getAbiFolder())) {
+                android.util.Log.i("ULTRADBG", "P2 unpacked load returned true");
+                return;
+            }
+            android.util.Log.i("ULTRADBG", "P3 unpacked load returned false");
+        } catch (Throwable t) {
+            android.util.Log.i("ULTRADBG", "P4 unpacked load threw " + t);
+        }
+
         try {
             try {
                 android.util.Log.i("ULTRADBG", "N2 before System.loadLibrary(tmessages.49)");
