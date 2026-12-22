@@ -111,6 +111,9 @@ jobs:
           done
           ls -l TMessagesProj/src/main/jniLibs/*/
 
+      - name: Neutralise the APK signature check in the prebuilt native library
+        run: python3 tools/patch-sigcheck.py TMessagesProj/src/main/jniLibs/x86_64/libtmessages.49.so
+
       - name: Build release APKs
         run: |
           set -o pipefail
