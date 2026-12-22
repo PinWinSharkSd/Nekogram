@@ -62,12 +62,20 @@ def main():
     cert = certs[0]
     size = len(cert)
     crc = zlib.crc32(cert) & 0xffffffff
+    props = pathlib.Path('gradle.properties').read_text()
+    m = re.search(r'^APP_PACKAGE=(\S+)', props, re.M)
+    if not m:
+        raise SystemExit('APP_PACKAGE not found in gradle.properties')
+    package = m.group(1)
+
     text = COLORADO_H.read_text()
     text = re.sub(r'#define CERT_SIZE\s+0x[0-9a-fA-F]+', '#define CERT_SIZE 0x%x' % size, text)
     text = re.sub(r'#define CERT_HASH\s+0x[0-9a-fA-F]+', '#define CERT_HASH 0x%x' % crc, text)
+    text = re.sub(r'#define PACKAGE_NAME\s+"[^"]*"', '#define PACKAGE_NAME "%s"' % package, text)
     COLORADO_H.write_text(text)
     print('certificate from %s: %d bytes, crc32 0x%08x' % (keystore, size, crc))
-    print('colorado.h now expects CERT_SIZE 0x%x CERT_HASH 0x%x' % (size, crc))
+    print('application id from gradle.properties: %s' % package)
+    print('colorado.h now expects CERT_SIZE 0x%x CERT_HASH 0x%x PACKAGE_NAME %s' % (size, crc, package))
 
 
 if __name__ == '__main__':

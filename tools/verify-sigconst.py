@@ -41,6 +41,12 @@ def main():
     h = COLORADO_H.read_text()
     want_size = int(re.search(r'#define CERT_SIZE\s+0x([0-9a-fA-F]+)', h).group(1), 16)
     want_hash = int(re.search(r'#define CERT_HASH\s+0x([0-9a-fA-F]+)', h).group(1), 16)
+    props = pathlib.Path('gradle.properties').read_text()
+    package = re.search(r'^APP_PACKAGE=(\S+)', props, re.M).group(1)
+    want_package = re.search(r'#define PACKAGE_NAME\s+"([^"]*)"', h).group(1)
+    print('gradle application id: %s, colorado.h expects: %s' % (package, want_package))
+    assert package == want_package, 'PACKAGE_NAME does not match the application id'
+
     apks = sorted(glob.glob(where + '/*.apk'))
     if not apks:
         raise SystemExit('no APK in %s' % where)
