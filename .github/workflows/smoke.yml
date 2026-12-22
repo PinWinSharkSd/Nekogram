@@ -191,6 +191,21 @@ jobs:
           grep -i "tmessages" /tmp/logcat.txt | tail -60
           echo "=== who killed it (events) ==="
           grep -E "am_kill|am_proc_died|am_crash|am_anr" /tmp/events.txt | tail -15
+          echo "=== dropbox SYSTEM_TOMBSTONE ==="
+          adb shell dumpsys dropbox --print SYSTEM_TOMBSTONE 2>&1 | tail -80
+          echo "=== dropbox data_app_crash ==="
+          adb shell dumpsys dropbox --print data_app_crash 2>&1 | tail -40
+          echo "=== dropbox SYSTEM_LAST_KMSG ==="
+          adb shell dumpsys dropbox --print SYSTEM_LAST_KMSG 2>&1 | tail -30
+          echo "=== adb root ==="
+          timeout 20 adb root 2>&1
+          sleep 8
+          timeout 20 adb wait-for-device 2>&1
+          echo "=== tombstones ==="
+          timeout 20 adb shell ls -l /data/tombstones 2>&1 | tail -10
+          timeout 30 adb shell 'cat /data/tombstones/tombstone_00 2>/dev/null' 2>&1 | tail -120
+          echo "=== dmesg tail ==="
+          timeout 20 adb shell dmesg 2>&1 | tail -40
           SH
           chmod +x /tmp/smoke.sh
           echo written
