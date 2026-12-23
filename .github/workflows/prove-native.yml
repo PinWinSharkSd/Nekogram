@@ -122,6 +122,7 @@ jobs:
                           + " antiDelete=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete);
                   probeOpenSection("section reopened after master on");
               }, 12000);
+              probeHandler.postDelayed(() -> probeAntiDelete("ON"), 14500);
               probeHandler.postDelayed(() -> {
                   tw.nekomimi.nekogram.NekoConfig.toggleGhostMaster();
                   android.util.Log.i("ULTRAPROBE", "master OFF: master=" + tw.nekomimi.nekogram.NekoConfig.ghostMaster
@@ -135,9 +136,46 @@ jobs:
                           + " antiDelete=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete);
                   probeOpenSection("section reopened after master off");
               }, 19000);
+              probeHandler.postDelayed(() -> probeAntiDelete("OFF"), 23500);
           """
           s = s.replace(anchor, hook, 1)
           helper = """
+              private void probeAntiDelete(String when) {
+                  try {
+                      org.telegram.messenger.MessagesController controller =
+                              org.telegram.messenger.MessagesController.getInstance(org.telegram.messenger.UserConfig.selectedAccount);
+                      boolean enabled = tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete;
+                      int id = when.equals("ON") ? 987654321 : 987654322;
+                      org.telegram.tgnet.TLRPC.TL_message raw = new org.telegram.tgnet.TLRPC.TL_message();
+                      raw.id = id;
+                      raw.dialog_id = 777L;
+                      raw.peer_id = new org.telegram.tgnet.TLRPC.TL_peerUser();
+                      raw.peer_id.user_id = 777L;
+                      raw.date = (int) (System.currentTimeMillis() / 1000);
+                      raw.message = "probe: message the other side deletes";
+                      org.telegram.messenger.MessageObject obj = new org.telegram.messenger.MessageObject(
+                              org.telegram.messenger.UserConfig.selectedAccount, raw, false, false);
+                      controller.dialogMessagesByIds.put(id, obj);
+                      java.util.ArrayList<org.telegram.tgnet.TLRPC.Update> arr = new java.util.ArrayList<>();
+                      org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages upd =
+                              new org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages();
+                      upd.messages.add(id);
+                      upd.pts = 1;
+                      upd.pts_count = 1;
+                      arr.add(upd);
+                      boolean handled = controller.processUpdateArray(arr, null, null, false, 0);
+                      org.telegram.messenger.MessageObject after = controller.dialogMessagesByIds.get(id);
+                      android.util.Log.i("ULTRAPROBE", "ANTIDELETE " + when
+                              + ": toggle=" + enabled
+                              + " handled=" + handled
+                              + " stillPresent=" + (after != null)
+                              + " markedDeleted=" + (after != null && after.deleted)
+                              + " text=" + (after != null && after.messageOwner != null ? after.messageOwner.message : "null"));
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "ANTIDELETE " + when + " failed", t);
+                  }
+              }
+
               private void probeOpenSection(String tag) {
                   try {
                       presentFragment((org.telegram.ui.ActionBar.BaseFragment) Class
@@ -250,8 +288,9 @@ jobs:
           adb exec-out screencap -p > /tmp/screen-master-on.png
           sleep 7
           adb exec-out screencap -p > /tmp/screen-master-off.png
-          echo "=== alive at 23s ==="
-          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 23s"
+          sleep 8
+          echo "=== alive at 31s ==="
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 31s"
           echo "=== resumed activity ==="
           adb shell dumpsys activity activities | grep -E "mResumedActivity" | head -3
           echo "=== view hierarchy ==="
