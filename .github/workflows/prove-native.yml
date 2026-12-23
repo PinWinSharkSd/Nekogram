@@ -107,19 +107,51 @@ jobs:
           anchor = 'protected void onCreate(Bundle savedInstanceState) {'
           assert s.count(anchor) >= 1
           hook = anchor + """
-              new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                  try {
-                      org.telegram.ui.ActionBar.BaseFragment f = (org.telegram.ui.ActionBar.BaseFragment) Class
-                              .forName("tw.nekomimi.nekogram.settings.GhostModeActivity")
-                              .getConstructor().newInstance();
-                      presentFragment(f);
-                      android.util.Log.i("ULTRAPROBE", "mod section presented");
-                  } catch (Throwable t) {
-                      android.util.Log.e("ULTRAPROBE", "mod section failed", t);
-                  }
-              }, 7000);
+              android.os.Handler probeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+              probeHandler.postDelayed(() -> probeOpenSection("section opened"), 7000);
+              probeHandler.postDelayed(() -> {
+                  tw.nekomimi.nekogram.NekoConfig.toggleGhostMaster();
+                  android.util.Log.i("ULTRAPROBE", "master ON: master=" + tw.nekomimi.nekogram.NekoConfig.ghostMaster
+                          + " noRead=" + tw.nekomimi.nekogram.NekoConfig.ghostNoRead
+                          + " noStories=" + tw.nekomimi.nekogram.NekoConfig.ghostNoReadStories
+                          + " noOnline=" + tw.nekomimi.nekogram.NekoConfig.ghostNoOnline
+                          + " noTyping=" + tw.nekomimi.nekogram.NekoConfig.ghostNoTyping
+                          + " noUpload=" + tw.nekomimi.nekogram.NekoConfig.ghostNoUpload
+                          + " autoOffline=" + tw.nekomimi.nekogram.NekoConfig.ghostAutoOffline
+                          + " readOnInteract=" + tw.nekomimi.nekogram.NekoConfig.ghostReadOnInteract
+                          + " antiDelete=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete);
+                  probeOpenSection("section reopened after master on");
+              }, 12000);
+              probeHandler.postDelayed(() -> {
+                  tw.nekomimi.nekogram.NekoConfig.toggleGhostMaster();
+                  android.util.Log.i("ULTRAPROBE", "master OFF: master=" + tw.nekomimi.nekogram.NekoConfig.ghostMaster
+                          + " noRead=" + tw.nekomimi.nekogram.NekoConfig.ghostNoRead
+                          + " noStories=" + tw.nekomimi.nekogram.NekoConfig.ghostNoReadStories
+                          + " noOnline=" + tw.nekomimi.nekogram.NekoConfig.ghostNoOnline
+                          + " noTyping=" + tw.nekomimi.nekogram.NekoConfig.ghostNoTyping
+                          + " noUpload=" + tw.nekomimi.nekogram.NekoConfig.ghostNoUpload
+                          + " autoOffline=" + tw.nekomimi.nekogram.NekoConfig.ghostAutoOffline
+                          + " readOnInteract=" + tw.nekomimi.nekogram.NekoConfig.ghostReadOnInteract
+                          + " antiDelete=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete);
+                  probeOpenSection("section reopened after master off");
+              }, 19000);
           """
           s = s.replace(anchor, hook, 1)
+          helper = """
+              private void probeOpenSection(String tag) {
+                  try {
+                      presentFragment((org.telegram.ui.ActionBar.BaseFragment) Class
+                              .forName("tw.nekomimi.nekogram.settings.GhostModeActivity")
+                              .getConstructor().newInstance());
+                      android.util.Log.i("ULTRAPROBE", tag);
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "open failed", t);
+                  }
+              }
+          """
+          marker = '    @Override\n    protected void onCreate(Bundle savedInstanceState) {'
+          idx = s.index(marker)
+          s = s[:idx] + helper + s[idx:]
           p.write_text(s)
           print('probe added')
           PY
@@ -212,10 +244,14 @@ jobs:
           adb exec-out screencap -p > /tmp/screen-login.png
           echo "=== alive at 6s ==="
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 6s"
-          sleep 8
+          sleep 4
           adb exec-out screencap -p > /tmp/screen-mod.png
-          echo "=== alive at 14s ==="
-          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 14s"
+          sleep 6
+          adb exec-out screencap -p > /tmp/screen-master-on.png
+          sleep 7
+          adb exec-out screencap -p > /tmp/screen-master-off.png
+          echo "=== alive at 23s ==="
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 23s"
           echo "=== resumed activity ==="
           adb shell dumpsys activity activities | grep -E "mResumedActivity" | head -3
           echo "=== view hierarchy ==="
@@ -258,4 +294,6 @@ jobs:
             /tmp/events.txt
             /tmp/screen-login.png
             /tmp/screen-mod.png
+            /tmp/screen-master-on.png
+            /tmp/screen-master-off.png
           if-no-files-found: warn

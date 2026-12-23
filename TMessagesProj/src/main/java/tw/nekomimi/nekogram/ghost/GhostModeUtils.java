@@ -1,6 +1,11 @@
 package tw.nekomimi.nekogram.ghost;
 
+import android.text.TextUtils;
+
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
@@ -12,6 +17,8 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_stories;
+
+import java.util.ArrayList;
 
 import tw.nekomimi.nekogram.NekoConfig;
 
@@ -144,6 +151,66 @@ public final class GhostModeUtils {
         } catch (Throwable t) {
             FileLog.e(t);
             return proceed(onComplete);
+        }
+    }
+
+    /**
+     * MOD BY @ULTRO_N - keep deleted messages.
+     *
+     * A message the other side deletes arrives as an update. When the option is on, the update
+     * is not turned into a deletion: the message object stays in the chat cache and is marked
+     * here instead, so the row keeps rendering, its media stays reachable through the same
+     * object, and nothing is sent anywhere.
+     */
+    public static void keepDeletedMessages(MessagesController controller, long dialogId, ArrayList<Integer> ids) {
+        if (controller == null || ids == null || ids.isEmpty()) {
+            return;
+        }
+        final ArrayList<MessageObject> kept = new ArrayList<>();
+        if (dialogId == 0) {
+            for (int i = 0; i < ids.size(); i++) {
+                MessageObject obj = controller.dialogMessagesByIds.get(ids.get(i));
+                if (obj != null) {
+                    kept.add(obj);
+                }
+            }
+        } else {
+            ArrayList<MessageObject> list = controller.dialogMessage.get(dialogId);
+            if (list != null) {
+                for (int i = 0; i < list.size(); i++) {
+                    MessageObject obj = list.get(i);
+                    if (obj != null && ids.contains(obj.getId())) {
+                        kept.add(obj);
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < kept.size(); i++) {
+            markKept(kept.get(i));
+        }
+        if (!kept.isEmpty()) {
+            log("kept " + kept.size() + " deleted message(s)");
+            AndroidUtilities.runOnUIThread(() -> {
+                NotificationCenter center = NotificationCenter.getInstance(UserConfig.selectedAccount);
+                for (int i = 0; i < kept.size(); i++) {
+                    center.postNotificationName(NotificationCenter.updateMessageMedia, kept.get(i).messageOwner);
+                }
+            });
+        }
+    }
+
+    private static void markKept(MessageObject obj) {
+        obj.deleted = true;
+        TLRPC.Message message = obj.messageOwner;
+        if (message == null) {
+            return;
+        }
+        final String marker = "\uD83D\uDDD1 ";
+        if (!TextUtils.isEmpty(message.message) && !message.message.startsWith(marker)) {
+            message.message = marker + message.message;
+        }
+        if (message.media != null && !TextUtils.isEmpty(message.media.caption) && !message.media.caption.startsWith(marker)) {
+            message.media.caption = marker + message.media.caption;
         }
     }
 

@@ -1,6 +1,7 @@
 package tw.nekomimi.nekogram.settings;
 
 import android.view.View;
+import android.view.ViewGroup;
 
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.Components.BulletinFactory;
@@ -33,6 +34,7 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
     private final int noUploadRow = rowId++;
     private final int autoOfflineRow = rowId++;
     private final int readOnInteractRow = rowId++;
+    private final int antiDeleteRow = rowId++;
 
     private final int exceptionsRow = rowId++;
     private final int indicatorRow = rowId++;
@@ -52,32 +54,35 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             items.add(TextSettingsCellFactory.of(statusRow, "Ghost status", NekoConfig.isGhostActive() ? "active" : "off"));
         }
 
-        items.add(UItem.asCheck(masterRow, "Ghost mode", "Turns every option below on or off at once.")
-                .setChecked(NekoConfig.isGhostActive()));
+        items.add(tap(switchOf(UItem.asCheck(masterRow, "Ghost mode", "Turns every option below on or off at once.")
+                .setChecked(NekoConfig.ghostMaster))));
         items.add(UItem.asShadow("A locked option keeps its own value when you use this switch."));
 
         items.add(UItem.asHeader("Ghost options"));
-        items.add(UItem.asCheck(noReadRow, "Don't read messages", "No read receipts, in private chats, groups and channels.")
+        items.add(tap(switchOf(UItem.asCheck(noReadRow, "Don't read messages", "No read receipts, in private chats, groups and channels.")
                 .setChecked(NekoConfig.ghostNoRead)
-                .setEnabled(!NekoConfig.ghostLockNoRead));
-        items.add(UItem.asCheck(noStoriesRow, "Don't read stories", "No story read marks and no story view counts.")
+                .setEnabled(!NekoConfig.ghostLockNoRead))));
+        items.add(tap(switchOf(UItem.asCheck(noStoriesRow, "Don't read stories", "No story read marks and no story view counts.")
                 .setChecked(NekoConfig.ghostNoReadStories)
-                .setEnabled(!NekoConfig.ghostLockNoReadStories));
-        items.add(UItem.asCheck(noOnlineRow, "Stay offline", "The app never tells Telegram you are online.")
+                .setEnabled(!NekoConfig.ghostLockNoReadStories))));
+        items.add(tap(switchOf(UItem.asCheck(noOnlineRow, "Stay offline", "The app never tells Telegram you are online.")
                 .setChecked(NekoConfig.ghostNoOnline)
-                .setEnabled(!NekoConfig.ghostLockNoOnline));
-        items.add(UItem.asCheck(noTypingRow, "Don't send typing", "Nobody sees \"typing...\" from you.")
+                .setEnabled(!NekoConfig.ghostLockNoOnline))));
+        items.add(tap(switchOf(UItem.asCheck(noTypingRow, "Don't send typing", "Nobody sees \"typing...\" from you.")
                 .setChecked(NekoConfig.ghostNoTyping)
-                .setEnabled(!NekoConfig.ghostLockNoTyping));
-        items.add(UItem.asCheck(noUploadRow, "Hide upload progress", "Nobody sees you uploading a photo, video, file or voice note.")
+                .setEnabled(!NekoConfig.ghostLockNoTyping))));
+        items.add(tap(switchOf(UItem.asCheck(noUploadRow, "Hide upload progress", "Nobody sees you uploading a photo, video, file or voice note.")
                 .setChecked(NekoConfig.ghostNoUpload)
-                .setEnabled(!NekoConfig.ghostLockNoUpload));
-        items.add(UItem.asCheck(autoOfflineRow, "Go offline after sending", "Sends an offline status a moment after each message you send.")
+                .setEnabled(!NekoConfig.ghostLockNoUpload))));
+        items.add(tap(switchOf(UItem.asCheck(autoOfflineRow, "Go offline after sending", "Sends an offline status a moment after each message you send.")
                 .setChecked(NekoConfig.ghostAutoOffline)
-                .setEnabled(!NekoConfig.ghostLockAutoOffline));
-        items.add(UItem.asCheck(readOnInteractRow, "Read on interact", "Marks the chat read when you send a message in it, even with read receipts off.")
+                .setEnabled(!NekoConfig.ghostLockAutoOffline))));
+        items.add(tap(switchOf(UItem.asCheck(readOnInteractRow, "Read on interact", "Marks the chat read when you send a message in it, even with read receipts off.")
                 .setChecked(NekoConfig.ghostReadOnInteract)
-                .setEnabled(!NekoConfig.ghostLockReadOnInteract));
+                .setEnabled(!NekoConfig.ghostLockReadOnInteract))));
+        items.add(tap(switchOf(UItem.asCheck(antiDeleteRow, "Keep deleted messages", "A message the other side deletes stays in the chat, marked as deleted, and its media stays available.")
+                .setChecked(NekoConfig.ghostAntiDelete)
+                .setEnabled(!NekoConfig.ghostLockAntiDelete))));
         items.add(UItem.asShadow("Options apply to every account signed in on this app. Long-press any option to lock or unlock it."));
 
         items.add(UItem.asHeader("Exceptions"));
@@ -85,18 +90,56 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asShadow("In the chats you add there, Telegram behaves normally: receipts, typing and online status are sent."));
 
         items.add(UItem.asHeader("Status indicator"));
-        items.add(UItem.asCheck(indicatorRow, "Show ghost status here", "Adds the status line at the top of this screen.")
-                .setChecked(NekoConfig.ghostIndicator));
+        items.add(tap(switchOf(UItem.asCheck(indicatorRow, "Show ghost status here", "Adds the status line at the top of this screen.")
+                .setChecked(NekoConfig.ghostIndicator))));
         items.add(UItem.asShadow("Ghost mode intercepts requests inside the app before they reach Telegram's servers. Nothing is uploaded anywhere."));
+    }
+
+    /**
+     * A TextCheckCell's switch is drawn but has no listener of its own, so tapping the switch
+     * itself would only move the thumb and change nothing. This wires the switch to the same
+     * handler as the row, so both work.
+     */
+    private UItem switchOf(UItem item) {
+        return tap(item);
+    }
+
+    private UItem tap(UItem item) {
+        final int id = item.id;
+        item.bind = view -> {
+            View sw = findSwitch(view);
+            if (sw != null) {
+                sw.setOnClickListener(v -> handleRow(id));
+            }
+        };
+        return item;
+    }
+
+    private static View findSwitch(View view) {
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findSwitch(group.getChildAt(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+            return null;
+        }
+        String name = view.getClass().getSimpleName();
+        return name.equals("Switch") || name.equals("CheckBox") ? view : null;
     }
 
     @Override
     protected void onItemClick(UItem item, View view, int position, float x, float y) {
-        final int id = item.id;
+        handleRow(item.id);
+    }
+
+    private void handleRow(int id) {
         if (id == creditsChannelRow) {
             Browser.openUrl(getParentActivity(), "https://t.me/ULTRON_S");
         } else if (id == masterRow) {
-            NekoConfig.toggleGhostAll();
+            NekoConfig.toggleGhostMaster();
             if (!NekoConfig.ghostNoOnline) {
                 GhostModeUtils.sendOnlineStatus();
             }
@@ -146,6 +189,12 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             }
             NekoConfig.toggleGhostReadOnInteract();
             refresh();
+        } else if (id == antiDeleteRow) {
+            if (NekoConfig.ghostLockAntiDelete) {
+                return;
+            }
+            NekoConfig.toggleGhostAntiDelete();
+            refresh();
         } else if (id == indicatorRow) {
             NekoConfig.toggleGhostIndicator();
             refresh();
@@ -179,6 +228,9 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         } else if (id == readOnInteractRow) {
             NekoConfig.toggleGhostLockReadOnInteract();
             locked = NekoConfig.ghostLockReadOnInteract;
+        } else if (id == antiDeleteRow) {
+            NekoConfig.toggleGhostLockAntiDelete();
+            locked = NekoConfig.ghostLockAntiDelete;
         } else {
             return super.onItemLongClick(item, view, position, x, y);
         }

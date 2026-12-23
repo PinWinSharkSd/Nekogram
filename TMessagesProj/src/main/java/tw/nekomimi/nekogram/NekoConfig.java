@@ -151,7 +151,20 @@ public class NekoConfig {
     public static boolean ghostNoUpload = false;
     public static boolean ghostAutoOffline = false;
     public static boolean ghostReadOnInteract = false;
+    public static boolean ghostAntiDelete = false;
     public static boolean ghostIndicator = true;
+
+    // The master switch is its own state, and it remembers what each option was before it
+    // turned everything on, so turning it off puts every option back where it was.
+    public static boolean ghostMaster = false;
+    private static boolean ghostPrevNoRead = false;
+    private static boolean ghostPrevNoReadStories = false;
+    private static boolean ghostPrevNoOnline = false;
+    private static boolean ghostPrevNoTyping = false;
+    private static boolean ghostPrevNoUpload = false;
+    private static boolean ghostPrevAutoOffline = false;
+    private static boolean ghostPrevReadOnInteract = false;
+    private static boolean ghostPrevAntiDelete = false;
 
     public static boolean ghostLockNoRead = false;
     public static boolean ghostLockNoReadStories = false;
@@ -160,6 +173,7 @@ public class NekoConfig {
     public static boolean ghostLockNoUpload = false;
     public static boolean ghostLockAutoOffline = false;
     public static boolean ghostLockReadOnInteract = false;
+    public static boolean ghostLockAntiDelete = false;
 
     public static final HashSet<Long> ghostExceptions = new HashSet<>();
     // === MOD BY @ULTRO_N ===
@@ -279,6 +293,16 @@ public class NekoConfig {
             ghostNoUpload = preferences.getBoolean("ghostNoUpload", false);
             ghostAutoOffline = preferences.getBoolean("ghostAutoOffline", false);
             ghostReadOnInteract = preferences.getBoolean("ghostReadOnInteract", false);
+            ghostAntiDelete = preferences.getBoolean("ghostAntiDelete", false);
+            ghostMaster = preferences.getBoolean("ghostMaster", false);
+            ghostPrevNoRead = preferences.getBoolean("ghostPrevNoRead", false);
+            ghostPrevNoReadStories = preferences.getBoolean("ghostPrevNoReadStories", false);
+            ghostPrevNoOnline = preferences.getBoolean("ghostPrevNoOnline", false);
+            ghostPrevNoTyping = preferences.getBoolean("ghostPrevNoTyping", false);
+            ghostPrevNoUpload = preferences.getBoolean("ghostPrevNoUpload", false);
+            ghostPrevAutoOffline = preferences.getBoolean("ghostPrevAutoOffline", false);
+            ghostPrevReadOnInteract = preferences.getBoolean("ghostPrevReadOnInteract", false);
+            ghostPrevAntiDelete = preferences.getBoolean("ghostPrevAntiDelete", false);
             ghostIndicator = preferences.getBoolean("ghostIndicator", true);
 
             ghostLockNoRead = preferences.getBoolean("ghostLockNoRead", false);
@@ -288,6 +312,7 @@ public class NekoConfig {
             ghostLockNoUpload = preferences.getBoolean("ghostLockNoUpload", false);
             ghostLockAutoOffline = preferences.getBoolean("ghostLockAutoOffline", false);
             ghostLockReadOnInteract = preferences.getBoolean("ghostLockReadOnInteract", false);
+            ghostLockAntiDelete = preferences.getBoolean("ghostLockAntiDelete", false);
 
             ghostExceptions.clear();
             for (String ghostException : preferences.getStringSet("ghostExceptions", Collections.<String>emptySet())) {
@@ -1235,19 +1260,89 @@ public class NekoConfig {
     // === MOD BY @ULTRO_N - ghost mode ===
 
     public static boolean isGhostActive() {
-        return ghostNoRead || ghostNoReadStories || ghostNoOnline || ghostNoTyping
-                || ghostNoUpload || ghostAutoOffline || ghostReadOnInteract;
+        return ghostMaster || ghostNoRead || ghostNoReadStories || ghostNoOnline || ghostNoTyping
+                || ghostNoUpload || ghostAutoOffline || ghostReadOnInteract || ghostAntiDelete;
     }
 
-    public static void toggleGhostAll() {
-        boolean enable = !isGhostActive();
-        if (!ghostLockNoRead) setGhostNoRead(enable);
-        if (!ghostLockNoReadStories) setGhostNoReadStories(enable);
-        if (!ghostLockNoOnline) setGhostNoOnline(enable);
-        if (!ghostLockNoTyping) setGhostNoTyping(enable);
-        if (!ghostLockNoUpload) setGhostNoUpload(enable);
-        if (!ghostLockAutoOffline) setGhostAutoOffline(enable);
-        if (!ghostLockReadOnInteract) setGhostReadOnInteract(enable);
+    /**
+     * MOD BY @ULTRO_N
+     *
+     * The master switch does exactly what turning every option on by hand does: it writes the
+     * same per-option flags the runtime reads, so nothing depends on the master flag itself.
+     * Before it turns anything on it remembers each unlocked option's own value, and turning it
+     * off puts those values back. Locked options are never touched, so a lock survives the switch.
+     */
+    public static void toggleGhostMaster() {
+        if (!ghostMaster) {
+            if (!ghostLockNoRead) {
+                ghostPrevNoRead = ghostNoRead;
+                setGhostNoRead(true);
+            }
+            if (!ghostLockNoReadStories) {
+                ghostPrevNoReadStories = ghostNoReadStories;
+                setGhostNoReadStories(true);
+            }
+            if (!ghostLockNoOnline) {
+                ghostPrevNoOnline = ghostNoOnline;
+                setGhostNoOnline(true);
+            }
+            if (!ghostLockNoTyping) {
+                ghostPrevNoTyping = ghostNoTyping;
+                setGhostNoTyping(true);
+            }
+            if (!ghostLockNoUpload) {
+                ghostPrevNoUpload = ghostNoUpload;
+                setGhostNoUpload(true);
+            }
+            if (!ghostLockAutoOffline) {
+                ghostPrevAutoOffline = ghostAutoOffline;
+                setGhostAutoOffline(true);
+            }
+            if (!ghostLockReadOnInteract) {
+                ghostPrevReadOnInteract = ghostReadOnInteract;
+                setGhostReadOnInteract(true);
+            }
+            if (!ghostLockAntiDelete) {
+                ghostPrevAntiDelete = ghostAntiDelete;
+                setGhostAntiDelete(true);
+            }
+            ghostMaster = true;
+        } else {
+            if (!ghostLockNoRead) setGhostNoRead(ghostPrevNoRead);
+            if (!ghostLockNoReadStories) setGhostNoReadStories(ghostPrevNoReadStories);
+            if (!ghostLockNoOnline) setGhostNoOnline(ghostPrevNoOnline);
+            if (!ghostLockNoTyping) setGhostNoTyping(ghostPrevNoTyping);
+            if (!ghostLockNoUpload) setGhostNoUpload(ghostPrevNoUpload);
+            if (!ghostLockAutoOffline) setGhostAutoOffline(ghostPrevAutoOffline);
+            if (!ghostLockReadOnInteract) setGhostReadOnInteract(ghostPrevReadOnInteract);
+            if (!ghostLockAntiDelete) setGhostAntiDelete(ghostPrevAntiDelete);
+            ghostMaster = false;
+        }
+        preferences.edit()
+                .putBoolean("ghostMaster", ghostMaster)
+                .putBoolean("ghostPrevNoRead", ghostPrevNoRead)
+                .putBoolean("ghostPrevNoReadStories", ghostPrevNoReadStories)
+                .putBoolean("ghostPrevNoOnline", ghostPrevNoOnline)
+                .putBoolean("ghostPrevNoTyping", ghostPrevNoTyping)
+                .putBoolean("ghostPrevNoUpload", ghostPrevNoUpload)
+                .putBoolean("ghostPrevAutoOffline", ghostPrevAutoOffline)
+                .putBoolean("ghostPrevReadOnInteract", ghostPrevReadOnInteract)
+                .putBoolean("ghostPrevAntiDelete", ghostPrevAntiDelete)
+                .apply();
+    }
+
+    public static void setGhostAntiDelete(boolean value) {
+        ghostAntiDelete = value;
+        preferences.edit().putBoolean("ghostAntiDelete", value).apply();
+    }
+
+    public static void toggleGhostAntiDelete() {
+        setGhostAntiDelete(!ghostAntiDelete);
+    }
+
+    public static void toggleGhostLockAntiDelete() {
+        ghostLockAntiDelete = !ghostLockAntiDelete;
+        preferences.edit().putBoolean("ghostLockAntiDelete", ghostLockAntiDelete).apply();
     }
 
     public static void setGhostNoRead(boolean value) {
