@@ -135,8 +135,8 @@ jobs:
                           + " readOnInteract=" + tw.nekomimi.nekogram.NekoConfig.ghostReadOnInteract
                           + " antiDelete=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete);
                   probeOpenSection("section reopened after master off");
-              }, 19000);
-              probeHandler.postDelayed(() -> probeAntiDelete("OFF"), 23500);
+              }, 17000);
+              probeHandler.postDelayed(() -> probeAntiDelete("OFF"), 19500);
           """
           s = s.replace(anchor, hook, 1)
           helper = """
@@ -286,7 +286,7 @@ jobs:
           adb exec-out screencap -p > /tmp/screen-mod.png
           sleep 6
           adb exec-out screencap -p > /tmp/screen-master-on.png
-          sleep 7
+          sleep 6
           adb exec-out screencap -p > /tmp/screen-master-off.png
           sleep 8
           echo "=== alive at 31s ==="
