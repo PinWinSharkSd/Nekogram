@@ -193,7 +193,13 @@ public final class GhostModeUtils {
             AndroidUtilities.runOnUIThread(() -> {
                 NotificationCenter center = NotificationCenter.getInstance(UserConfig.selectedAccount);
                 for (int i = 0; i < kept.size(); i++) {
-                    center.postNotificationName(NotificationCenter.updateMessageMedia, kept.get(i).messageOwner);
+                    try {
+                        center.postNotificationName(NotificationCenter.updateMessageMedia, kept.get(i).messageOwner);
+                    } catch (Throwable t) {
+                        // A listener can expect a dialog that is not loaded; the message itself is
+                        // already kept, so one failed refresh must not take the app down.
+                        FileLog.e("ultro-ghost: updateMessageMedia failed for a kept message", t);
+                    }
                 }
             });
         }
