@@ -40,6 +40,8 @@ android {
 
     androidResources {
         noCompress += "pack"
+        // MOD BY @ULTRO_N - size: ship only the two locales the app is used in.
+        localeFilters += ["en", "ar"]
     }
 
     signingConfigs {
