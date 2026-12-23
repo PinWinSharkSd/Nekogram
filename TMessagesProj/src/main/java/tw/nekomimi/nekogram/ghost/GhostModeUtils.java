@@ -209,9 +209,6 @@ public final class GhostModeUtils {
         if (!TextUtils.isEmpty(message.message) && !message.message.startsWith(marker)) {
             message.message = marker + message.message;
         }
-        if (message.media != null && !TextUtils.isEmpty(message.media.caption) && !message.media.caption.startsWith(marker)) {
-            message.media.caption = marker + message.media.caption;
-        }
     }
 
     private static void log(String what) {
