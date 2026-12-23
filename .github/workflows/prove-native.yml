@@ -108,6 +108,13 @@ jobs:
           assert s.count(anchor) >= 1
           hook = anchor + """
               android.os.Handler probeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+              String probeMode = getIntent() != null ? getIntent().getStringExtra("probe") : null;
+              if ("antidelete".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> {
+                      probeAntiDelete("OFF");
+                      probeAntiDelete("ON");
+                  }, 8000);
+              } else {
               probeHandler.postDelayed(() -> probeOpenSection("section opened"), 7000);
               probeHandler.postDelayed(() -> {
                   tw.nekomimi.nekogram.NekoConfig.toggleGhostMaster();
@@ -122,7 +129,6 @@ jobs:
                           + " antiDelete=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete);
                   probeOpenSection("section reopened after master on");
               }, 12000);
-              probeHandler.postDelayed(() -> probeAntiDelete("ON"), 14500);
               probeHandler.postDelayed(() -> {
                   tw.nekomimi.nekogram.NekoConfig.toggleGhostMaster();
                   android.util.Log.i("ULTRAPROBE", "master OFF: master=" + tw.nekomimi.nekogram.NekoConfig.ghostMaster
@@ -136,12 +142,13 @@ jobs:
                           + " antiDelete=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete);
                   probeOpenSection("section reopened after master off");
               }, 17000);
-              probeHandler.postDelayed(() -> probeAntiDelete("OFF"), 19500);
+              }
           """
           s = s.replace(anchor, hook, 1)
           helper = """
               private void probeAntiDelete(String when) {
                   try {
+                      tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(when.equals("ON"));
                       org.telegram.messenger.MessagesController controller =
                               org.telegram.messenger.MessagesController.getInstance(org.telegram.messenger.UserConfig.selectedAccount);
                       boolean enabled = tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete;
@@ -276,7 +283,7 @@ jobs:
           echo "installing $apk"
           adb install -r -t "$apk"
           adb logcat -c
-          echo "=== launch ==="
+          echo "=== launch 1: master switch ==="
           timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
           sleep 6
           adb exec-out screencap -p > /tmp/screen-login.png
@@ -291,6 +298,13 @@ jobs:
           sleep 8
           echo "=== alive at 31s ==="
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AT 31s"
+          echo "=== launch 2: anti-delete, injected delete update ==="
+          adb shell am force-stop com.ultro.nekogram
+          sleep 2
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity --es probe antidelete
+          sleep 14
+          adb exec-out screencap -p > /tmp/screen-antidelete.png
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE ANTI-DELETE LAUNCH"
           echo "=== resumed activity ==="
           adb shell dumpsys activity activities | grep -E "mResumedActivity" | head -3
           echo "=== view hierarchy ==="
@@ -300,7 +314,7 @@ jobs:
           adb logcat -d > /tmp/logcat.txt
           adb logcat -b events -d > /tmp/events.txt
           echo "=== probe ==="
-          grep -i "ULTRAPROBE" /tmp/logcat.txt | tail -20
+          grep -i "ULTRAPROBE" /tmp/logcat.txt | tail -30
           echo "=== crash ==="
           grep -n -A20 -E "FATAL EXCEPTION|AndroidRuntime" /tmp/logcat.txt | head -60
           SH
@@ -335,4 +349,5 @@ jobs:
             /tmp/screen-mod.png
             /tmp/screen-master-on.png
             /tmp/screen-master-off.png
+            /tmp/screen-antidelete.png
           if-no-files-found: warn
