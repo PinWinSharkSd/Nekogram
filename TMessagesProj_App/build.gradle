@@ -77,7 +77,6 @@ android {
                 signingConfig signingConfigs.debug
             }
             proguardFiles '../TMessagesProj/proguard-rules.pro'
-            ndk.debugSymbolLevel 'FULL'
         }
     }
 
