@@ -91,8 +91,8 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asShadow("In the chats you add there, Telegram behaves normally: receipts, typing and online status are sent."));
 
         items.add(UItem.asHeader("المظهر"));
-        items.add(UItem.asButton(bubblesRow, "أشكال الرسائل و الثيم الزجاجي"));
-        items.add(UItem.asShadow("شكل الفقاعة و الزجاج و المعاينة. نفس الشكل على كل إصدارات أندرويد."));
+        items.add(UItem.asButton(bubblesRow, "أشكال الرسائل"));
+        items.add(UItem.asShadow("شكل الفقاعة و المعاينة. نفس الشكل على كل إصدارات أندرويد."));
 
         items.add(UItem.asHeader("Status indicator"));
         items.add(tap(switchOf(UItem.asCheck(indicatorRow, "Show ghost status here", "Adds the status line at the top of this screen.")

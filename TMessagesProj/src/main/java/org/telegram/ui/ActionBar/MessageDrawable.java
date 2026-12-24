@@ -593,13 +593,6 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        if (paintToUse == null && UltroBubbles.isGlass()) {
-            // MOD BY @ULTRO_N - glass: drawn live instead of from the cached bubble bitmap, so the
-            // sheen and the hairline follow the real bubble size. No platform effect is involved,
-            // so an Android 9 phone draws exactly what an Android 14 phone draws.
-            drawUltroGlass(canvas, bounds);
-            return;
-        }
         if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
@@ -715,7 +708,7 @@ public class MessageDrawable extends Drawable {
 
     private void generatePath(Path path, Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
         path.rewind();
-        if (UltroBubbles.isCustomShape()) {
+        if (UltroBubbles.hasShape()) {
             // MOD BY @ULTRO_N - bubble shape: one rounded rectangle for every message, so the
             // corners match on every bubble and the tail is gone.
             final float radius = UltroBubbles.radiusFor(dp(1), bounds, padding);
@@ -924,60 +917,6 @@ public class MessageDrawable extends Drawable {
         public Path getPath() {
             return path;
         }
-    }
-
-    // === MOD BY @ULTRO_N - the glass look, drawn by hand so it is the same on every version ===
-
-    private final Paint ultroGlassBody = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ultroGlassEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-    private void drawUltroGlass(Canvas canvas, Rect bounds) {
-        if (bounds.width() <= 0 || bounds.height() <= 0) {
-            return;
-        }
-        final int padding = dp(2);
-        final int heightHalf = (bounds.height() - padding) >> 1;
-        float radius = UltroBubbles.radiusFor(dp(1), bounds, padding);
-        if (radius > heightHalf) {
-            radius = heightHalf;
-        }
-        rect.set(bounds.left + padding, bounds.top + padding, bounds.right - padding, bounds.bottom - padding);
-
-        final Path shape = path;
-        shape.rewind();
-        shape.addRoundRect(rect, radius, radius, Path.Direction.CW);
-
-        final int base = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
-        final float bubbleAlpha = this.alpha / 255f;
-
-        // a soft shadow under the bubble: the same shape, one dp lower, very light
-        ultroGlassEdge.setStyle(Paint.Style.FILL);
-        ultroGlassEdge.setShader(null);
-        ultroGlassEdge.setColor(0x24000000);
-        canvas.save();
-        canvas.translate(0, dp(1));
-        canvas.drawPath(shape, ultroGlassEdge);
-        canvas.restore();
-
-        // the body: the bubble colour, translucent, a little denser at the bottom
-        final int top = ColorUtils.setAlphaComponent(base, (int) (255 * bubbleAlpha * UltroBubbles.transparency));
-        final int bottom = ColorUtils.setAlphaComponent(base, (int) (255 * bubbleAlpha * Math.min(1f, UltroBubbles.transparency + 0.10f)));
-        ultroGlassBody.setStyle(Paint.Style.FILL);
-        ultroGlassBody.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, top, bottom, Shader.TileMode.CLAMP));
-        canvas.drawPath(shape, ultroGlassBody);
-
-        // the sheen: a lighter band across the top, the way glass catches light
-        ultroGlassBody.setShader(new LinearGradient(0, rect.top, 0, rect.top + Math.max(dp(1), rect.height() * 0.6f),
-                new int[]{0x26FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
-        canvas.drawPath(shape, ultroGlassBody);
-
-        // the hairline: a thin bright edge is what makes a translucent bubble read as glass
-        ultroGlassEdge.setStyle(Paint.Style.STROKE);
-        ultroGlassEdge.setShader(null);
-        ultroGlassEdge.setStrokeWidth(Math.max(1f, dp(0.9f)));
-        ultroGlassEdge.setColor(0x38FFFFFF);
-        canvas.drawPath(shape, ultroGlassEdge);
-        ultroGlassBody.setShader(null);
     }
 
 }

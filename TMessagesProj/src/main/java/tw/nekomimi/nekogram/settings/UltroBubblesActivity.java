@@ -12,15 +12,14 @@ import tw.nekomimi.nekogram.ultro.UltroBubbles;
 import tw.nekomimi.nekogram.ultro.UltroPreviewFragment;
 
 /**
- * MOD BY @ULTRO_N - bubble shape, glass and the preview.
+ * MOD BY @ULTRO_N - bubble shape and the preview.
  *
- * One screen for the look of a message. The shape and the glass are drawn by the app, not taken
- * from a platform effect, so the same APK looks the same on Android 9 and on newer versions.
+ * One screen for the shape of a message. The shape is drawn by the app itself, so the same APK
+ * looks the same on Android 9 and on newer versions.
  */
 public class UltroBubblesActivity extends BaseNekoSettingsActivity {
 
     private final int shapeRow = rowId++;
-    private final int glassRow = rowId++;
     private final int radiusRow = rowId++;
     private final int previewRow = rowId++;
 
@@ -37,12 +36,9 @@ public class UltroBubblesActivity extends BaseNekoSettingsActivity {
         items.add(TextSettingsCellFactory.of(shapeRow, "الشكل", UltroBubbles.SHAPE_NAMES[UltroBubbles.shape]));
         items.add(UItem.asShadow(UltroBubbles.SHAPE_DESCRIPTIONS[UltroBubbles.shape] + ". اضغط على الصف عشان تغيّر الشكل."));
 
-        items.add(UItem.asHeader("الثيم الزجاجي"));
-        items.add(tap(switchOf(UItem.asCheck(glassRow, "زجاجي", "شفافية و لمعة و حد رفيع، على كل إصدارات أندرويد.")
-                .setChecked(UltroBubbles.glass))));
+        items.add(UItem.asHeader("الزوايا"));
         items.add(TextSettingsCellFactory.of(radiusRow, "نضافة الزوايا", UltroBubbles.radiusDp + "dp"));
-        items.add(UItem.asShadow("الشفافية الحالية " + Math.round(UltroBubbles.transparency * 100)
-                + "٪. الزجاج مش بيستخدم بلور النظام، فشكله واحد على أندرويد ٩ و على الأحدث."));
+        items.add(UItem.asShadow("بتنطبق على شكل بدون ذيل. باقي الأشكال ليها زواياها الخاصة."));
 
         items.add(UItem.asHeader("معاينة"));
         items.add(UItem.asButton(previewRow, "شوف الشكل على شات"));
@@ -87,9 +83,6 @@ public class UltroBubblesActivity extends BaseNekoSettingsActivity {
     private void handleRow(int id) {
         if (id == shapeRow) {
             UltroBubbles.shape = (UltroBubbles.shape + 1) % UltroBubbles.SHAPE_NAMES.length;
-            apply();
-        } else if (id == glassRow) {
-            UltroBubbles.glass = !UltroBubbles.glass;
             apply();
         } else if (id == radiusRow) {
             int next = UltroBubbles.radiusDp + 4;

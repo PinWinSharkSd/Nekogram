@@ -21,7 +21,7 @@ import org.telegram.ui.ActionBar.Theme;
  * MOD BY @ULTRO_N - a chat preview drawn by the app itself.
  *
  * The bubbles here are the real MessageDrawable instances the chat uses, so what this screen shows
- * is exactly what a message looks like with the shape and glass settings that are set now.
+ * is exactly what a message looks like with the shape that is set now.
  */
 public class UltroPreviewFragment extends BaseFragment {
 
