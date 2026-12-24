@@ -340,8 +340,16 @@ jobs:
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE ANTI-DELETE LAUNCH"
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
-          sleep 5
+          sleep 3
+          # open the app drawer so the installed app's own icon is on screen
+          adb shell input swipe 160 480 160 120 300
+          sleep 3
           adb exec-out screencap -p > /tmp/screen-icon.png
+          adb shell input swipe 160 200 160 500 300
+          sleep 2
+          adb shell input swipe 160 480 160 120 300
+          sleep 3
+          adb exec-out screencap -p > /tmp/screen-icon2.png
           echo "=== resumed activity ==="
           adb shell dumpsys activity activities | grep -E "mResumedActivity" | head -3
           echo "=== view hierarchy ==="
@@ -388,4 +396,5 @@ jobs:
             /tmp/screen-master-off.png
             /tmp/screen-antidelete.png
             /tmp/screen-icon.png
+            /tmp/screen-icon2.png
           if-no-files-found: warn
