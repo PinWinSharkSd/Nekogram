@@ -219,6 +219,9 @@ jobs:
             echo "storePassword=ultro2026"
             echo "keyAlias=ultro"
             echo "keyPassword=ultro2026"
+            # local.properties is the transport the build has always read the pair from
+            echo "apiId=$APP_ID"
+            echo "apiHash=$APP_HASH"
             echo "mapsApiKey="
           } >> local.properties
           mkdir -p ~/.gradle
