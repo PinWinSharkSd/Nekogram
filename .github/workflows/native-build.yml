@@ -136,6 +136,25 @@ jobs:
           echo 'org.gradle.workers.max=4' >> ~/.gradle/gradle.properties
           echo 'android.native.buildOutput=verbose' >> ~/.gradle/gradle.properties
 
+      - name: Put the API credentials into the source for this build only
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: |
+          set -euo pipefail
+          if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
+            echo "::error::TELEGRAM_APP_ID and TELEGRAM_APP_HASH secrets are not set for this repository."
+            exit 1
+          fi
+          # MOD BY @ULTRO_N - the values are written into the checked-out source for this run only.
+          # They are never committed: the working tree is thrown away when the job ends.
+          sed -i -E "s|public static int APP_ID = [^;]*;|public static int APP_ID = ${APP_ID};|" TMessagesProj/src/main/java/tw/nekomimi/nekogram/Extra.java
+          sed -i -E "s|public static String APP_HASH = [^;]*;|public static String APP_HASH = \"${APP_HASH}\";|" TMessagesProj/src/main/java/tw/nekomimi/nekogram/Extra.java
+          sed -i -E "s|public static int APP_ID = [0-9]+;|public static int APP_ID = ${APP_ID};|" TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i -E "s|public static String APP_HASH = \"[^\"]*\";|public static String APP_HASH = \"${APP_HASH}\";|" TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          echo "app id digits: ${#APP_ID}, app hash length: ${#APP_HASH}"
+          grep -c "APP_ID = ${APP_ID}" TMessagesProj/src/main/java/tw/nekomimi/nekogram/Extra.java
+
       - name: Build the release APK
         env:
           APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
@@ -152,23 +171,25 @@ jobs:
           ccache -s >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
           exit $rc
 
-      - name: Check the API credentials in the build
+      - name: Check the API credentials in the built APK
         env:
           APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: |
-          f=$(find TMessagesProj/build/generated -name 'BuildConfig.java' -path '*release*' | head -1)
-          echo "build config file: $f"
-          python3 - "$f" <<'PY'
-          import os, pathlib, re, sys
-          s = pathlib.Path(sys.argv[1]).read_text()
-          m = re.search(r'API_ID\s*=\s*(\d+)', s)
-          h = re.search(r'API_HASH\s*=\s*"([^"]*)"', s)
-          want = os.environ.get('APP_HASH', '')
-          print('API_ID digits:', len(m.group(1)) if m else 'missing')
-          print('API_HASH length:', len(h.group(1)) if h else 'missing')
-          print('API_HASH is the repository secret:', bool(h) and h.group(1) == want)
-          if not h or h.group(1) != want:
-              print('::error::the API credentials in the build do not match the repository secret')
+          apk=$(find TMessagesProj_App/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "apk: $apk"
+          python3 - "$apk" <<'PY'
+          import os, sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          blob = b''.join(z.read(n) for n in z.namelist() if n.startswith('classes') and n.endswith('.dex'))
+          want = os.environ['APP_HASH'].encode()
+          old = b'014b35b6184100b085b0d0572f9b5103'
+          print('api_hash from the repository secret is inside the APK:', want in blob)
+          print('old published hash occurrences in the APK:', blob.count(old))
+          if want not in blob:
+              print('::error::the built APK does not carry the repository API hash')
+              sys.exit(1)
+          if blob.count(old):
+              print('::error::the old published API hash is still compiled into the APK')
               sys.exit(1)
           PY
 
