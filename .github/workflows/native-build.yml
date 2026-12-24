@@ -145,6 +145,26 @@ jobs:
           ccache -s >> "$GITHUB_STEP_SUMMARY" 2>&1 || true
           exit $rc
 
+      - name: Check the API credentials in the build
+        env:
+          APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: |
+          f=$(find TMessagesProj/build/generated -name 'BuildConfig.java' -path '*release*' | head -1)
+          echo "build config file: $f"
+          python3 - "$f" <<'PY'
+          import os, pathlib, re, sys
+          s = pathlib.Path(sys.argv[1]).read_text()
+          m = re.search(r'API_ID\s*=\s*(\d+)', s)
+          h = re.search(r'API_HASH\s*=\s*"([^"]*)"', s)
+          want = os.environ.get('APP_HASH', '')
+          print('API_ID digits:', len(m.group(1)) if m else 'missing')
+          print('API_HASH length:', len(h.group(1)) if h else 'missing')
+          print('API_HASH is the repository secret:', bool(h) and h.group(1) == want)
+          if not h or h.group(1) != want:
+              print('::error::the API credentials in the build do not match the repository secret')
+              sys.exit(1)
+          PY
+
       - name: Check the built APK's certificate against colorado.h
         run: |
           python3 tools/verify-sigconst.py TMessagesProj_App/build/outputs/apk/release
