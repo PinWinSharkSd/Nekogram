@@ -269,9 +269,9 @@ jobs:
 
               private void probeBubbles(int shape) {
                   try {
-                      tw.nekomimi.nekogram.ultro.UltroBubbles.shape = shape;
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.style = shape;
                       tw.nekomimi.nekogram.ultro.UltroBubbles.save();
-                      android.util.Log.i("ULTRAPROBE", "BUBBLES shape=" + shape);
+                      android.util.Log.i("ULTRAPROBE", "BUBBLES style=" + shape);
                       probeOpenPreview();
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "bubbles failed", t);
