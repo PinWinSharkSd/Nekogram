@@ -214,12 +214,12 @@ public final class GhostModeUtils {
             if (dialog == 0) {
                 continue;
             }
-            ArrayList<Integer> ids = byDialog.get(dialog);
-            if (ids == null) {
-                ids = new ArrayList<>();
-                byDialog.put(dialog, ids);
+            ArrayList<Integer> keptIds = byDialog.get(dialog);
+            if (keptIds == null) {
+                keptIds = new ArrayList<>();
+                byDialog.put(dialog, keptIds);
             }
-            ids.add(obj.getId());
+            keptIds.add(obj.getId());
         }
         if (!byDialog.isEmpty()) {
             final MessagesStorage storage = MessagesStorage.getInstance(UserConfig.selectedAccount);
