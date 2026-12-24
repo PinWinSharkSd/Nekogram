@@ -190,8 +190,9 @@ android {
     if (project.rootProject.file('api.properties').exists()) {
         apiProperties.load(project.rootProject.file('api.properties').newDataInputStream())
     }
-    def apiId = apiProperties.getProperty('apiId', localProperties.getProperty('apiId', '0'))
-    def apiHash = apiProperties.getProperty('apiHash', localProperties.getProperty('apiHash', ''))
+    // -PapiId / -PapiHash win, then api.properties, then local.properties.
+    def apiId = project.findProperty('apiId') ?: apiProperties.getProperty('apiId') ?: localProperties.getProperty('apiId', '0')
+    def apiHash = project.findProperty('apiHash') ?: apiProperties.getProperty('apiHash') ?: localProperties.getProperty('apiHash', '')
 
     buildTypes {
         debug {

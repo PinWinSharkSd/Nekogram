@@ -134,9 +134,13 @@ jobs:
           echo 'android.native.buildOutput=verbose' >> ~/.gradle/gradle.properties
 
       - name: Build the release APK
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: |
           set -o pipefail
           ./gradlew assembleRelease --stacktrace --no-daemon \
+            -PapiId="$APP_ID" -PapiHash="$APP_HASH" \
             -x uploadSentryProguardMappingsRelease \
             -x uploadSentryNativeSymbolsForRelease \
             -x sentryBundleSourcesRelease 2>&1 | tee /tmp/build.log
