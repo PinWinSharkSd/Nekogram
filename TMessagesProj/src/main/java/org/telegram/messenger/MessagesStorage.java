@@ -335,6 +335,10 @@ public class MessagesStorage extends BaseController {
             database.executeFast("PRAGMA journal_mode = WAL").stepThis().dispose();
             database.executeFast("PRAGMA journal_size_limit = 10485760").stepThis().dispose();
             database.executeFast("PRAGMA synchronous = NORMAL").stepThis().dispose();
+            // MOD BY @ULTRO_N - anti-delete: one row per message the other side deleted
+            // and we kept. Created here, so an existing database gains it without a
+            // version bump.
+            database.executeFast("CREATE TABLE IF NOT EXISTS ultro_deleted_messages(dialog_id INTEGER, message_id INTEGER, PRIMARY KEY(dialog_id, message_id))").stepThis().dispose();
 
             if (createTable) {
                 if (BuildVars.LOGS_ENABLED) {
@@ -20264,4 +20268,63 @@ public class MessagesStorage extends BaseController {
                     '}';
         }
     }
+
+    // === MOD BY @ULTRO_N - anti-delete: the kept-deleted marks outlive the process ===
+
+    public void markUltroDeleted(long dialogId, ArrayList<Integer> ids) {
+        if (dialogId == 0 || ids == null || ids.isEmpty()) {
+            return;
+        }
+        final ArrayList<Integer> copy = new ArrayList<>(ids);
+        storageQueue.postRunnable(() -> {
+            SQLitePreparedStatement state = null;
+            try {
+                database.beginTransaction();
+                state = database.executeFast("REPLACE INTO ultro_deleted_messages VALUES(?, ?)");
+                for (int i = 0; i < copy.size(); i++) {
+                    state.requery();
+                    state.bindLong(1, dialogId);
+                    state.bindInteger(2, copy.get(i));
+                    state.step();
+                }
+                database.commitTransaction();
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (state != null) {
+                    state.dispose();
+                }
+            }
+        });
+    }
+
+    /** One query per dialog, never one per message. */
+    public void loadUltroDeleted(long dialogId, Consumer<HashSet<Integer>> callback) {
+        if (dialogId == 0) {
+            if (callback != null) {
+                callback.accept(new HashSet<>());
+            }
+            return;
+        }
+        storageQueue.postRunnable(() -> {
+            final HashSet<Integer> ids = new HashSet<>();
+            SQLiteCursor cursor = null;
+            try {
+                cursor = database.queryFinalized("SELECT message_id FROM ultro_deleted_messages WHERE dialog_id = " + dialogId);
+                while (cursor.next()) {
+                    ids.add(cursor.intValue(0));
+                }
+            } catch (Exception e) {
+                checkSQLException(e);
+            } finally {
+                if (cursor != null) {
+                    cursor.dispose();
+                }
+            }
+            if (callback != null) {
+                AndroidUtilities.runOnUIThread(() -> callback.accept(ids));
+            }
+        });
+    }
+
 }

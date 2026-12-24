@@ -159,6 +159,9 @@ import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.MessageDrawable;
+
+import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.ghost.GhostModeUtils;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.AvatarSpan;
 import org.telegram.ui.ChatActivity;
@@ -17620,7 +17623,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.translate(-getBoundsLeft(), 0);
         }
 
-        final int ultroDeletedLayer = currentMessageObject.ultroDeleted
+        final boolean ultroKeptDeleted = currentMessageObject.ultroDeleted
+                || (NekoConfig.ghostAntiDelete && GhostModeUtils.isKeptDeleted(currentMessageObject.getDialogId(), currentMessageObject.getId()));
+        final int ultroDeletedLayer = ultroKeptDeleted
                 ? canvas.saveLayerAlpha(0, 0, getMeasuredWidth(), getMeasuredHeight(), 140)
                 : -1;
         drawBackgroundInternal(canvas, false);
