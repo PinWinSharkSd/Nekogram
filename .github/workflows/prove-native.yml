@@ -158,7 +158,7 @@ jobs:
                       org.telegram.messenger.MessagesController controller =
                               org.telegram.messenger.MessagesController.getInstance(org.telegram.messenger.UserConfig.selectedAccount);
                       int id = 987600000 + Math.abs(label.hashCode() % 1000);
-                      long dialogId = channel ? -1001234567890L : 777L;
+                      long dialogId = channel ? -1234567890L : 777L; // a channel dialog id is -channel_id
                       org.telegram.tgnet.TLRPC.TL_message raw = new org.telegram.tgnet.TLRPC.TL_message();
                       raw.id = id;
                       raw.dialog_id = dialogId;
