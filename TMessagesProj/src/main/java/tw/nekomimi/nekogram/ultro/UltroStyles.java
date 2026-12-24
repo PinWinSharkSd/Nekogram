@@ -120,6 +120,12 @@ public final class UltroStyles {
     private UltroStyles() {
     }
 
+    /** The app theme's own colours as a drawable style, read at call time. */
+    public static Style fromTheme(int inColor, int outColor, int inText, int outText) {
+        return new Style("ثيم التطبيق", "ثيم التطبيق", "ألوان الثيم المختار في التطبيق نفسه",
+                0, 0, inColor, outColor, inText, outText, 0, true, TAIL_NONE, 0, 0, false, 0, 0, false, false);
+    }
+
     public static int count() {
         return STYLES.length;
     }

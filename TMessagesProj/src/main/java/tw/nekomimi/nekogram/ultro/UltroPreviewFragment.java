@@ -59,6 +59,19 @@ public class UltroPreviewFragment extends BaseFragment {
         return fragmentView;
     }
 
+    /** The style in use, with the live theme colours when the style follows the app theme. */
+    static UltroStyles.Style resolvedStyle() {
+        final UltroStyles.Style style = UltroBubbles.current();
+        if (!style.followTheme) {
+            return style;
+        }
+        return UltroStyles.fromTheme(
+                Theme.getColor(Theme.key_chat_inBubble),
+                Theme.getColor(Theme.key_chat_outBubble),
+                Theme.getColor(Theme.key_chat_messageTextIn),
+                Theme.getColor(Theme.key_chat_messageTextOut));
+    }
+
     @SuppressLint("ViewConstructor")
     private static class PreviewView extends View {
 
@@ -91,9 +104,9 @@ public class UltroPreviewFragment extends BaseFragment {
             final int h = getHeight();
             final UltroStyles.Style style = UltroBubbles.current();
             if (style.followTheme) {
-                // the app's own theme: its wallpaper colour and its own bubble drawables
                 backgroundPaint.setShader(null);
-                backgroundPaint.setColor(Theme.getColor(Theme.key_chat_wallpaper));
+                backgroundPaint.setColor(Theme.isCurrentThemeDark() ? 0xff0e1621 : 0xffe6ebf1);
+                canvas.drawRect(0, 0, w, h, backgroundPaint);
             } else {
                 UltroBubblePainter.drawBackground(canvas, w, h, style);
             }
@@ -124,21 +137,10 @@ public class UltroPreviewFragment extends BaseFragment {
             final int bubbleHeight = AndroidUtilities.dp(54);
             final int left = out ? width - bubbleWidth - AndroidUtilities.dp(10) : AndroidUtilities.dp(10);
 
-            final UltroStyles.Style style = UltroBubbles.current();
-            if (style.followTheme) {
-                // the theme's own bubble, so a screenshot shows exactly what that theme does
-                final org.telegram.ui.ActionBar.MessageDrawable drawable =
-                        out ? Theme.chat_msgOutDrawable : Theme.chat_msgInDrawable;
-                if (drawable != null) {
-                    drawable.setBounds(left, top, left + bubbleWidth, top + bubbleHeight);
-                    drawable.draw(canvas);
-                }
-            } else {
-                UltroBubblePainter.draw(canvas, left, top, left + bubbleWidth, top + bubbleHeight,
-                        style, out, AndroidUtilities.density);
-            }
+            final UltroBubblePainter.draw(canvas, left, top, left + bubbleWidth, top + bubbleHeight,
+                    resolvedStyle(), out, AndroidUtilities.density);
 
-            textPaint.setColor(UltroBubblePainter.textColor(UltroBubbles.current(), out));
+            textPaint.setColor(UltroBubblePainter.textColor(resolvedStyle(), out));
             canvas.drawText(text, left + bubbleWidth - AndroidUtilities.dp(14), top + AndroidUtilities.dp(26), textPaint);
 
             timePaint.setColor(Theme.getColor(out ? Theme.key_chat_outTimeText : Theme.key_chat_inTimeText));

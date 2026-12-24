@@ -103,38 +103,47 @@ public class UltroShapesGalleryFragment extends BaseFragment {
 
                 final UltroStyles.Style style = UltroStyles.get(i);
 
-                // the cell is the style's own chat: its background, its two bubbles
+                // the cell is the style's own chat: its background, its two bubbles, and a strip
+                // under it that carries the style name
+                final android.graphics.RectF chat = new android.graphics.RectF(
+                        cell.left, cell.top, cell.right, cell.bottom - AndroidUtilities.dp(15));
                 canvas.save();
                 final android.graphics.Path clip = new android.graphics.Path();
-                clip.addRoundRect(cell, AndroidUtilities.dp(6), AndroidUtilities.dp(6), android.graphics.Path.Direction.CW);
+                clip.addRoundRect(chat, AndroidUtilities.dp(6), AndroidUtilities.dp(6), android.graphics.Path.Direction.CW);
                 canvas.clipPath(clip);
                 if (style.followTheme) {
-                    canvas.drawColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_wallpaper));
+                    canvas.drawColor(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark() ? 0xff0e1621 : 0xffe6ebf1);
                 } else {
                     UltroBubblePainter.drawBackground(canvas, getWidth(), getHeight(), style);
                 }
-                final float bubbleW = cell.width() * 0.62f;
+                final float bubbleW = chat.width() * 0.62f;
                 final float bubbleH = AndroidUtilities.dp(16);
-                final float outLeft = cell.right - bubbleW - AndroidUtilities.dp(4);
-                final float outTop = cell.top + AndroidUtilities.dp(8);
-                final float inLeft = cell.left + AndroidUtilities.dp(4);
-                final float inTop = outTop + bubbleH + AndroidUtilities.dp(6);
+                final float outLeft = chat.right - bubbleW - AndroidUtilities.dp(4);
+                final float outTop = chat.top + AndroidUtilities.dp(6);
+                final float inLeft = chat.left + AndroidUtilities.dp(4);
+                final float inTop = outTop + bubbleH + AndroidUtilities.dp(5);
+                final UltroStyles.Style shown = style.followTheme
+                        ? UltroStyles.fromTheme(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_inBubble),
+                                                org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_outBubble),
+                                                org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_messageTextIn),
+                                                org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_messageTextOut))
+                        : style;
                 UltroBubblePainter.draw(canvas, inLeft, inTop, inLeft + bubbleW, inTop + bubbleH,
-                        style, false, AndroidUtilities.density);
+                        shown, false, AndroidUtilities.density);
                 UltroBubblePainter.draw(canvas, outLeft, outTop, outLeft + bubbleW, outTop + bubbleH,
-                        style, true, AndroidUtilities.density);
-                bubbleTextPaint.setColor(UltroBubblePainter.textColor(style, false));
+                        shown, true, AndroidUtilities.density);
+                bubbleTextPaint.setColor(UltroBubblePainter.textColor(shown, false));
                 canvas.drawText("واردة", inLeft + bubbleW / 2f, inTop + bubbleH / 2f + AndroidUtilities.dp(3), bubbleTextPaint);
-                bubbleTextPaint.setColor(UltroBubblePainter.textColor(style, true));
+                bubbleTextPaint.setColor(UltroBubblePainter.textColor(shown, true));
                 canvas.drawText("صادرة", outLeft + bubbleW / 2f, outTop + bubbleH / 2f + AndroidUtilities.dp(3), bubbleTextPaint);
                 canvas.restore();
 
                 if (UltroBubbles.style == i) {
-                    canvas.drawRoundRect(cell, AndroidUtilities.dp(6), AndroidUtilities.dp(6), selectionPaint);
+                    canvas.drawRoundRect(chat, AndroidUtilities.dp(6), AndroidUtilities.dp(6), selectionPaint);
                 }
 
                 namePaint.setColor(UltroBubbles.style == i ? 0xff4aa3ff : 0xffdfe8f2);
-                canvas.drawText(UltroStyles.shortName(i), cell.centerX(), cell.bottom + AndroidUtilities.dp(11), namePaint);
+                canvas.drawText(UltroStyles.shortName(i), cell.centerX(), cell.bottom - AndroidUtilities.dp(3), namePaint);
             }
         }
 
