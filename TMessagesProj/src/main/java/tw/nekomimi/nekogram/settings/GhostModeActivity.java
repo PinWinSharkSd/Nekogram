@@ -38,6 +38,7 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
 
     private final int exceptionsRow = rowId++;
     private final int indicatorRow = rowId++;
+    private final int bubblesRow = rowId++;
 
     @Override
     protected String getActionBarTitle() {
@@ -88,6 +89,10 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         items.add(UItem.asHeader("Exceptions"));
         items.add(TextSettingsCellFactory.of(exceptionsRow, "Chats that ignore ghost mode", String.valueOf(NekoConfig.getGhostExceptions().size())));
         items.add(UItem.asShadow("In the chats you add there, Telegram behaves normally: receipts, typing and online status are sent."));
+
+        items.add(UItem.asHeader("المظهر"));
+        items.add(UItem.asButton(bubblesRow, "أشكال الرسائل و الثيم الزجاجي"));
+        items.add(UItem.asShadow("شكل الفقاعة و الزجاج و المعاينة. نفس الشكل على كل إصدارات أندرويد."));
 
         items.add(UItem.asHeader("Status indicator"));
         items.add(tap(switchOf(UItem.asCheck(indicatorRow, "Show ghost status here", "Adds the status line at the top of this screen.")
@@ -200,6 +205,8 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             refresh();
         } else if (id == exceptionsRow) {
             presentFragment(new GhostExceptionsActivity());
+        } else if (id == bubblesRow) {
+            presentFragment(new UltroBubblesActivity());
         }
     }
 

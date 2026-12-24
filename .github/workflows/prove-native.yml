@@ -114,6 +114,13 @@ jobs:
                       probeAntiDelete("OFF");
                       probeAntiDelete("ON");
                   }, 8000);
+              } else if ("bubbles".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> probeOpenPreview(), 6000);
+                  probeHandler.postDelayed(() -> probeBubbles("ROUND", 1, false), 12000);
+                  probeHandler.postDelayed(() -> probeBubbles("SQUARE", 2, false), 18000);
+                  probeHandler.postDelayed(() -> probeBubbles("NO_TAIL", 3, false), 24000);
+                  probeHandler.postDelayed(() -> probeBubbles("GLASS_NO_TAIL", 3, true), 30000);
+                  probeHandler.postDelayed(() -> probeBubbles("GLASS_ROUND", 1, true), 36000);
               } else {
               probeHandler.postDelayed(() -> probeOpenSection("section opened"), 7000);
               probeHandler.postDelayed(() -> {
@@ -211,6 +218,29 @@ jobs:
                               + " text=" + (obj.messageOwner != null ? obj.messageOwner.message : "null"));
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "ANTIDELETE " + label + " failed", t);
+                  }
+              }
+
+              private void probeOpenPreview() {
+                  try {
+                      presentFragment((org.telegram.ui.ActionBar.BaseFragment) Class
+                              .forName("tw.nekomimi.nekogram.ultro.UltroPreviewFragment")
+                              .getConstructor().newInstance());
+                      android.util.Log.i("ULTRAPROBE", "preview opened");
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "preview open failed", t);
+                  }
+              }
+
+              private void probeBubbles(String label, int shape, boolean glass) {
+                  try {
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.shape = shape;
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.glass = glass;
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.save();
+                      tw.nekomimi.nekogram.ultro.UltroPreviewFragment.refreshPreview();
+                      android.util.Log.i("ULTRAPROBE", "BUBBLES " + label + ": shape=" + shape + " glass=" + glass);
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "bubbles " + label + " failed", t);
                   }
               }
 
@@ -395,6 +425,21 @@ jobs:
           sleep 14
           adb exec-out screencap -p > /tmp/screen-antidelete.png
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE ANTI-DELETE LAUNCH"
+          echo "=== launch 3: bubble shapes and glass ==="
+          adb shell am force-stop com.ultro.nekogram
+          sleep 2
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity --es probe bubbles
+          sleep 9
+          adb exec-out screencap -p > /tmp/screen-bubble-round.png
+          sleep 6
+          adb exec-out screencap -p > /tmp/screen-bubble-square.png
+          sleep 6
+          adb exec-out screencap -p > /tmp/screen-bubble-notail.png
+          sleep 6
+          adb exec-out screencap -p > /tmp/screen-bubble-glass.png
+          sleep 6
+          adb exec-out screencap -p > /tmp/screen-bubble-glass-round.png
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE BUBBLES LAUNCH"
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
           sleep 3
@@ -454,4 +499,9 @@ jobs:
             /tmp/screen-antidelete.png
             /tmp/screen-icon.png
             /tmp/screen-icon2.png
+            /tmp/screen-bubble-round.png
+            /tmp/screen-bubble-square.png
+            /tmp/screen-bubble-notail.png
+            /tmp/screen-bubble-glass.png
+            /tmp/screen-bubble-glass-round.png
           if-no-files-found: warn
