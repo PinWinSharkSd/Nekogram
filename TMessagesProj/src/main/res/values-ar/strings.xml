@@ -1243,4 +1243,10 @@
     <string name="RemindTodayAt">\'ذكّرني اليوم عند\' HH:mm</string>
     <string name="RemindDayAt">\'ذكّرني بتاريخ\' d MMM \'عند\' HH:mm</string>
     <string name="RemindDayYearAt">\'ذكّرني بتاريخ\' d MMM yyyy \'عند\' HH:mm</string>
+    <string name="RepostNoName">تحويل بدون اسم</string>
+    <string name="RepostUnsupportedSelfDestruct">الميديا دي بتتمسح لوحدها، فمش ممكن تتبعت تاني.</string>
+    <string name="RepostUnsupportedPaid">المحتوى المدفوع مش ممكن يتبعت تاني.</string>
+    <string name="RepostUnsupportedPoll">الاستفتاء مش ممكن يتبعت كنسخة.</string>
+    <string name="RepostUnsupportedLiveLocation">الموقع المباشر مش ممكن يتبعت تاني.</string>
+    <string name="RepostDownloadFailed">تعذّر تنزيل الميديا، فمفيش حاجة اتبعتت.</string>
 </resources>

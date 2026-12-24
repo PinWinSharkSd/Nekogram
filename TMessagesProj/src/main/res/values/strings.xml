@@ -12179,4 +12179,10 @@
     <string name="AdsInfoCompactLaunchTitle">Easy to Launch</string>
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
+    <string name="RepostNoName">Forward without name</string>
+    <string name="RepostUnsupportedSelfDestruct">This media deletes itself, so it cannot be re-sent.</string>
+    <string name="RepostUnsupportedPaid">Paid media cannot be re-sent.</string>
+    <string name="RepostUnsupportedPoll">A poll cannot be re-sent as a copy.</string>
+    <string name="RepostUnsupportedLiveLocation">A live location cannot be re-sent.</string>
+    <string name="RepostDownloadFailed">The media could not be downloaded, so nothing was re-sent.</string>
 </resources>

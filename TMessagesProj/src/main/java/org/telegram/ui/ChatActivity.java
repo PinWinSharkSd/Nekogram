@@ -359,6 +359,7 @@ import tw.nekomimi.nekogram.forward.ForwardItem;
 import tw.nekomimi.nekogram.forward.ForwardPopupWrapper;
 import tw.nekomimi.nekogram.MessageDetailsActivity;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.RepostHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.helpers.QrHelper;
 import tw.nekomimi.nekogram.helpers.EmojiHelper;
@@ -1274,6 +1275,8 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_FORWARD = ForwardItem.ID_FORWARD;
     public final static int OPTION_FORWARD_NOQUOTE = ForwardItem.ID_FORWARD_NOQUOTE;
     public final static int OPTION_FORWARD_NOCAPTION = ForwardItem.ID_FORWARD_NOCAPTION;
+    // MOD BY @ULTRO_N - forward with the sender's name stripped, with a copy fallback.
+    public final static int OPTION_FORWARD_NOAUTHOR = 3001;
     public final static int OPTION_COPY = 3;
     public final static int OPTION_SAVE_TO_GALLERY = 4;
     public final static int OPTION_APPLY_LOCALIZATION_OR_THEME = 5;
@@ -4026,6 +4029,12 @@ public class ChatActivity extends BaseFragment implements
                     setForwardParams(id == ForwardItem.ID_FORWARD_NOQUOTE, id == ForwardItem.ID_FORWARD_NOCAPTION);
                     openForward(true);
                     ForwardItem.setLastForwardOption(id);
+                } else if (id == OPTION_FORWARD_NOAUTHOR) {
+                    // MOD BY @ULTRO_N - a forward with drop_author; a chat that forbids forwarding
+                    // gets a plain copy instead, so the result is the same to the user.
+                    RepostHelper.arm();
+                    setForwardParams(true, false);
+                    openForward(true, true);
                 } else if (id == share) {
                     share();
                 } else if (id == open_direct) {
@@ -11289,6 +11298,7 @@ public class ChatActivity extends BaseFragment implements
             if (!isSavedMessages && getDialogId() != UserObject.VERIFY) {
                 actionModeViews.add(actionMode.addItemWithWidth(forward, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.Forward)));
                 if (NekoConfig.showNoQuoteForward) actionModeViews.add(actionMode.addItemWithWidth(ForwardItem.ID_FORWARD_NOQUOTE, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.NoQuoteForward)));
+                actionModeViews.add(actionMode.addItemWithWidth(OPTION_FORWARD_NOAUTHOR, R.drawable.msg_forward, dp(48), LocaleController.getString(R.string.RepostNoName)));
             }
             actionModeViews.add(actionMode.addItemWithWidth(share, R.drawable.msg_shareout, dp(48), LocaleController.getString(R.string.ShareFile)));
             actionModeViews.add(actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete)));
@@ -13337,7 +13347,11 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void openForward(boolean fromActionBar) {
-        if (isPeerNoForwards() || hasSelectedNoforwardsMessage()) {
+        openForward(fromActionBar, false);
+    }
+
+    private void openForward(boolean fromActionBar, boolean ignoreForwardRestriction) {
+        if (!ignoreForwardRestriction && (isPeerNoForwards() || hasSelectedNoforwardsMessage())) {
             // We should update text if user changed locale without re-opening chat activity
             String str;
             if (isPeerNoForwards()) {
@@ -15582,6 +15596,11 @@ public class ChatActivity extends BaseFragment implements
 
     private void forwardMessages(ArrayList<MessageObject> arrayList, boolean fromMyName, boolean hideCaption, boolean notify, int scheduleDate, long payStars, long did) {
         if (arrayList == null || arrayList.isEmpty()) {
+            return;
+        }
+        // MOD BY @ULTRO_N - a chat that forbids forwarding cannot be forwarded, so send a copy.
+        if (RepostHelper.needsCopy(arrayList)) {
+            RepostHelper.copyTo(currentAccount, arrayList, did != 0 ? did : dialog_id);
             return;
         }
         if (did == 0 && !checkSlowModeAlert()) {
