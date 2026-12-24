@@ -85,23 +85,27 @@ jobs:
       - name: Derive the integrity constants from the signing keystore
         run: python3 tools/sigconst.py modsign/keystore.jks
 
-      - name: Limit the build to arm64-v8a
+      - name: Build one universal APK with every ABI
         run: |
           python3 - <<'PY'
           import pathlib
+          # One APK for every phone: no per-ABI splits, so the release is a single file that
+          # installs on 32-bit and 64-bit ARM as well as on the emulator's x86 images.
           p = pathlib.Path('TMessagesProj_App/build.gradle')
           s = p.read_text()
           assert 'include "armeabi-v7a", "arm64-v8a"' in s
-          s = s.replace('include "armeabi-v7a", "arm64-v8a"', 'include "arm64-v8a"')
+          s = s.replace('enable !buildingBundle', 'enable false')
           s = s.replace('universalApk true', 'universalApk false')
+          s = s.replace('include "armeabi-v7a", "arm64-v8a"',
+                        'include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"')
           p.write_text(s)
 
           p = pathlib.Path('TMessagesProj/build.gradle')
           s = p.read_text()
-          extra = "\nandroid {\n    defaultConfig {\n        ndk {\n            abiFilters 'arm64-v8a'\n        }\n    }\n}\n"
+          extra = "\nandroid {\n    defaultConfig {\n        ndk {\n            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'\n        }\n    }\n}\n"
           s += extra
           p.write_text(s)
-          print('arm64 only')
+          print('universal: armeabi-v7a, arm64-v8a, x86, x86_64')
           PY
 
       - name: Write the API credentials file and local.properties
@@ -207,11 +211,32 @@ jobs:
             unzip -l "$f" | grep -E "lib/" || true
           done
 
+      - name: Check that every ABI is in the APK
+        run: |
+          apk=$(find TMessagesProj_App/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "apk: $apk"
+          unzip -l "$apk" | grep -oE "lib/[^/]+/" | sort -u
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            if unzip -l "$apk" | grep -q "lib/$abi/"; then
+              echo "ABI present: $abi"
+            else
+              echo "::error::the APK is missing $abi"
+              exit 1
+            fi
+          done
+          python3 - "$apk" <<'PY'
+          import re, sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          data = z.read('AndroidManifest.xml')
+          m = re.search(rb'sdkVersion.{0,40}', data, re.S)
+          print('manifest sdkVersion bytes:', m.group(0)[:24] if m else 'not found')
+          PY
+
       - name: Upload the APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ultragran-arm64
+          name: ultragran-universal
           path: TMessagesProj_App/build/outputs/apk/release/*.apk
           if-no-files-found: warn
           retention-days: 30
