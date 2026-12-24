@@ -16022,6 +16022,56 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private Runnable onHideFieldPanelRunnable;
+    // MOD BY @ULTRO_N - "reply to a word": pick one word of the message and quote only that word.
+    private void ultroReplyToWord(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return;
+        }
+        final String text = messageObject.messageOwner.message;
+        final java.util.ArrayList<tw.nekomimi.nekogram.ultro.UltroWordReply.Word> words =
+                tw.nekomimi.nekogram.ultro.UltroWordReply.split(text);
+        if (words.isEmpty()) {
+            return;
+        }
+        final org.telegram.ui.ActionBar.AlertDialog.Builder builder =
+                new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+        builder.setTitle("رد على كلمة");
+        builder.setItems(tw.nekomimi.nekogram.ultro.UltroWordReply.labels(words), (dialog, which) -> {
+            if (which < 0 || which >= words.size()) {
+                return;
+            }
+            final tw.nekomimi.nekogram.ultro.UltroWordReply.Word word = words.get(which);
+            final ReplyQuote quote = ReplyQuote.from(messageObject, word.start, word.end);
+            if (quote == null || quote.getText() == null) {
+                return;
+            }
+            if (chatActivityEnterView == null || chatActivityEnterView.getVisibility() != View.VISIBLE) {
+                // Same path the in-message quote uses when the input field is not on screen.
+                replyingQuote = quote;
+                replyingMessageObject = messageObject;
+                forbidForwardingWithDismiss = false;
+                messagePreviewParams = new MessagePreviewParams(currentEncryptedChat != null, isPeerNoForwards(), ChatObject.isMonoForum(currentChat));
+                messagePreviewParams.updateReply(replyingMessageObject, getGroup(messageObject.getGroupId()), getDialogId(), replyingQuote);
+                Bundle args = new Bundle();
+                args.putBoolean("onlySelect", true);
+                args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+                args.putBoolean("quote", true);
+                args.putInt("messagesCount", 1);
+                args.putBoolean("canSelectTopics", true);
+                DialogsActivity fragment = new DialogsActivity(args);
+                fragment.setDelegate(this);
+                presentFragment(fragment);
+            } else {
+                if (actionBar != null && actionBar.isActionModeShowed()) {
+                    clearSelectionMode();
+                }
+                showFieldPanelForReplyQuote(messageObject, quote);
+                chatActivityEnterView.openKeyboard();
+            }
+        });
+        showDialog(builder.create());
+    }
+
     public void showFieldPanelForReplyQuote(MessageObject messageObjectToReply, ReplyQuote quote) {
         showFieldPanel(true, messageObjectToReply, null, null, null, true, 0, quote, false, 0, true);
     }
@@ -35933,56 +35983,9 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
             case OPTION_ULTRO_WORD_REPLY: {
-                // MOD BY @ULTRO_N - list the message's words, then reply quoting only the picked
-                // one. Quoting by character offset keeps it correct for Arabic and RTL text.
-                if (selectedObject == null || selectedObject.messageOwner == null) {
-                    break;
-                }
-                final String ultroText = selectedObject.messageOwner.message;
-                if (TextUtils.isEmpty(ultroText)) {
-                    break;
-                }
-                final java.util.ArrayList<String> ultroWords = new java.util.ArrayList<>();
-                int ultroIndex = 0;
-                while (ultroIndex < ultroText.length() && ultroWords.size() < 40) {
-                    while (ultroIndex < ultroText.length() && Character.isWhitespace(ultroText.charAt(ultroIndex))) {
-                        ultroIndex++;
-                    }
-                    final int ultroStart = ultroIndex;
-                    while (ultroIndex < ultroText.length() && !Character.isWhitespace(ultroText.charAt(ultroIndex))) {
-                        ultroIndex++;
-                    }
-                    if (ultroIndex > ultroStart) {
-                        final String ultroWord = ultroText.substring(ultroStart, ultroIndex);
-                        if (!ultroWords.contains(ultroWord)) {
-                            ultroWords.add(ultroWord);
-                        }
-                    }
-                }
-                if (ultroWords.isEmpty()) {
-                    break;
-                }
-                final MessageObject ultroMessage = selectedObject;
-                final CharSequence[] ultroItems = ultroWords.toArray(new CharSequence[0]);
-                final org.telegram.ui.ActionBar.AlertDialog.Builder ultroBuilder =
-                        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
-                ultroBuilder.setTitle("رد على كلمة");
-                ultroBuilder.setItems(ultroItems, (ultroDialog, ultroWhich) -> {
-                    final String ultroWord = ultroWords.get(ultroWhich);
-                    final int ultroAt = ultroText.indexOf(ultroWord);
-                    if (ultroAt < 0) {
-                        return;
-                    }
-                    final ReplyQuote ultroQuote = ReplyQuote.from(ultroMessage, ultroAt, ultroAt + ultroWord.length());
-                    if (ultroQuote.getText() == null) {
-                        return;
-                    }
-                    showFieldPanelForReplyQuote(ultroMessage, ultroQuote);
-                    if (chatActivityEnterView != null) {
-                        chatActivityEnterView.openKeyboard();
-                    }
-                });
-                showDialog(ultroBuilder.create());
+                // MOD BY @ULTRO_N - the menu lists the message's words; the picked one is quoted on
+                // its own, by character offset, so Arabic and RTL text stays in order.
+                ultroReplyToWord(selectedObject);
                 break;
             }
             case OPTION_REPLY: {

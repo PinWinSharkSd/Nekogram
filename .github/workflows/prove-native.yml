@@ -119,6 +119,12 @@ jobs:
                   probeHandler.postDelayed(() -> probeApplyTheme(themeIndex), 3500);
               } else if ("gallery".equals(probeMode)) {
                   probeHandler.postDelayed(() -> probeOpenGallery(), 4000);
+              } else if ("persist1".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> probePersist1(), 6000);
+              } else if ("persist2".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> probePersist2(), 6000);
+              } else if ("wordreply".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> probeWordReply(), 6000);
               } else if ("bubbles".equals(probeMode)) {
                   // One launch per shape: the settings are set before the preview is opened, so the
                   // frame that gets screenshotted is drawn with them from the start.
@@ -221,6 +227,131 @@ jobs:
                               + " text=" + (obj.messageOwner != null ? obj.messageOwner.message : "null"));
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "ANTIDELETE " + label + " failed", t);
+                  }
+              }
+
+              private org.telegram.messenger.MessageObject probeMessage(long dialogId, int id, String text) {
+                  org.telegram.tgnet.TLRPC.TL_message raw = new org.telegram.tgnet.TLRPC.TL_message();
+                  raw.id = id;
+                  raw.dialog_id = dialogId;
+                  org.telegram.tgnet.TLRPC.TL_peerUser peer = new org.telegram.tgnet.TLRPC.TL_peerUser();
+                  peer.user_id = dialogId;
+                  raw.peer_id = peer;
+                  raw.date = (int) (System.currentTimeMillis() / 1000);
+                  raw.message = text;
+                  return new org.telegram.messenger.MessageObject(
+                          org.telegram.messenger.UserConfig.selectedAccount, raw, false, false);
+              }
+
+              private static final int PROBE_PERSIST_ID = 987654321;
+              private static final long PROBE_PERSIST_DIALOG = 777L;
+
+              // Anti-delete, first half: a delete update arrives with the switch on, the message is
+              // kept and the mark is written to the local database.
+              private void probePersist1() {
+                  try {
+                      tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(true);
+                      org.telegram.messenger.MessagesController controller =
+                              org.telegram.messenger.MessagesController.getInstance(org.telegram.messenger.UserConfig.selectedAccount);
+                      org.telegram.messenger.MessageObject obj =
+                              probeMessage(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID, "probe persistence");
+                      java.util.ArrayList<org.telegram.messenger.MessageObject> list = controller.dialogMessage.get(PROBE_PERSIST_DIALOG);
+                      if (list == null) {
+                          list = new java.util.ArrayList<>();
+                          controller.dialogMessage.put(PROBE_PERSIST_DIALOG, list);
+                      }
+                      list.add(obj);
+                      controller.dialogMessagesByIds.put(PROBE_PERSIST_ID, obj);
+                      java.util.ArrayList<org.telegram.tgnet.TLRPC.Update> arr = new java.util.ArrayList<>();
+                      org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages upd =
+                              new org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages();
+                      upd.messages.add(PROBE_PERSIST_ID);
+                      upd.pts = 1;
+                      upd.pts_count = 1;
+                      arr.add(upd);
+                      controller.processUpdateArray(arr, null, null, false, 0);
+                      android.util.Log.i("ULTRAPROBE", "PERSIST1 kept=" + obj.ultroDeleted
+                              + " legacyDeleted=" + obj.deleted
+                              + " textIntact=" + "probe persistence".equals(obj.messageOwner.message));
+                      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
+                          try {
+                              org.telegram.messenger.MessagesStorage.getInstance(org.telegram.messenger.UserConfig.selectedAccount)
+                                      .loadUltroDeleted(PROBE_PERSIST_DIALOG, ids ->
+                                              android.util.Log.i("ULTRAPROBE", "PERSIST1 writtenToDb="
+                                                      + ids.contains(PROBE_PERSIST_ID) + " rows=" + ids.size()));
+                          } catch (Throwable t) {
+                              android.util.Log.e("ULTRAPROBE", "PERSIST1 db read failed", t);
+                          }
+                      }, 3000);
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "PERSIST1 failed", t);
+                  }
+              }
+
+              // Anti-delete, second half, in a new process: the mark must still be there.
+              private void probePersist2() {
+                  try {
+                      tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(true);
+                      org.telegram.messenger.MessagesStorage.getInstance(org.telegram.messenger.UserConfig.selectedAccount)
+                              .loadUltroDeleted(PROBE_PERSIST_DIALOG, ids ->
+                                      android.util.Log.i("ULTRAPROBE", "PERSIST2 afterRestart dbHasMark="
+                                              + ids.contains(PROBE_PERSIST_ID) + " rows=" + ids.size()));
+                      final boolean first = tw.nekomimi.nekogram.ghost.GhostModeUtils
+                              .isKeptDeleted(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID);
+                      android.util.Log.i("ULTRAPROBE", "PERSIST2 cacheFirstCall=" + first);
+                      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> android.util.Log.i("ULTRAPROBE", "PERSIST2 cacheAfterLoad="
+                              + tw.nekomimi.nekogram.ghost.GhostModeUtils.isKeptDeleted(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID)), 2500);
+                      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> android.util.Log.i("ULTRAPROBE", "PERSIST2 cacheSettled="
+                              + tw.nekomimi.nekogram.ghost.GhostModeUtils.isKeptDeleted(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID)), 5000);
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "PERSIST2 failed", t);
+                  }
+              }
+
+              // Reply to a word: every word must slice back out of the message at its own offsets,
+              // and the quote built from those offsets must be exactly that word.
+              private void probeWordReply() {
+                  int pass = 0, total = 0;
+                  String firstSample = null;
+                  try {
+                      String[] samples = {
+                              "\u0627\u0644\u0631\u0633\u0627\u0644\u0629 \u062f\u064a \u0645\u062d\u062a\u0627\u062c\u0629 \u0631\u062f \u0639\u0644\u0649 \u0643\u0644\u0645\u0629 \u0648\u0627\u062d\u062f\u0629 \u0628\u0633",
+                              "hello world \u0639\u0631\u0628\u064a English 123"
+                      };
+                      for (String text : samples) {
+                          if (firstSample == null) firstSample = text;
+                          java.util.ArrayList<tw.nekomimi.nekogram.ultro.UltroWordReply.Word> words =
+                                  tw.nekomimi.nekogram.ultro.UltroWordReply.split(text);
+                          android.util.Log.i("ULTRAPROBE", "WORDREPLY text=" + text + " words=" + words.size() + " " + words);
+                          org.telegram.messenger.MessageObject msg = probeMessage(PROBE_PERSIST_DIALOG, 424242, text);
+                          for (int i = 0; i < words.size(); i++) {
+                              tw.nekomimi.nekogram.ultro.UltroWordReply.Word word = words.get(i);
+                              total++;
+                              boolean slice = text.substring(word.start, word.end).equals(word.text);
+                              org.telegram.ui.ChatActivity.ReplyQuote quote =
+                                      org.telegram.ui.ChatActivity.ReplyQuote.from(msg, word.start, word.end);
+                              boolean quoted = quote != null && word.text.equals(quote.getText());
+                              if (slice && quoted) pass++;
+                              android.util.Log.i("ULTRAPROBE", "WORDREPLY word=" + word.text
+                                      + " slice=" + slice + " quoted=" + quoted
+                                      + " quoteText=" + (quote != null ? quote.getText() : "null"));
+                          }
+                      }
+                      android.util.Log.i("ULTRAPROBE", "WORDREPLY RESULT pass=" + pass + "/" + total);
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "WORDREPLY failed", t);
+                  }
+                  try {
+                      // The same list the message menu shows, so the screenshot proves the Arabic
+                      // words are listed in reading order.
+                      org.telegram.ui.ActionBar.AlertDialog.Builder builder =
+                              new org.telegram.ui.ActionBar.AlertDialog.Builder(this);
+                      builder.setTitle("\u0631\u062f \u0639\u0644\u0649 \u0643\u0644\u0645\u0629");
+                      builder.setItems(tw.nekomimi.nekogram.ultro.UltroWordReply.labels(
+                              tw.nekomimi.nekogram.ultro.UltroWordReply.split(firstSample)), (d, w) -> {});
+                      showDialog(builder.create());
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "WORDREPLY dialog failed", t);
                   }
               }
 
@@ -476,19 +607,28 @@ jobs:
           sleep 10
           adb exec-out screencap -p > /tmp/screen-gallery.png
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE GALLERY LAUNCH"
-          shootstyle() {
-            adb shell am force-stop com.ultro.nekogram
-            sleep 2
-            timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity \
-              --es probe bubbles --ei shape "$1" >/dev/null
-            sleep 10
-            adb exec-out screencap -p > "/tmp/screen-style-$1.png"
-            adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE STYLE $1 LAUNCH"
-          }
-          shootstyle 3
-          shootstyle 5
-          shootstyle 11
-          shootstyle 13
+          echo "=== anti-delete: the mark must survive a restart ==="
+          adb shell am force-stop com.ultro.nekogram
+          sleep 2
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity --es probe persist1 >/dev/null
+          sleep 14
+          adb exec-out screencap -p > /tmp/screen-persist1.png
+          adb logcat -d | grep ULTRAPROBE | tail -5
+          adb shell am force-stop com.ultro.nekogram
+          sleep 3
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity --es probe persist2 >/dev/null
+          sleep 16
+          adb exec-out screencap -p > /tmp/screen-persist2.png
+          adb logcat -d | grep ULTRAPROBE | grep PERSIST | tail -8
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE PERSIST2 LAUNCH"
+          echo "=== reply to a word ==="
+          adb shell am force-stop com.ultro.nekogram
+          sleep 2
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity --es probe wordreply >/dev/null
+          sleep 14
+          adb exec-out screencap -p > /tmp/screen-wordreply.png
+          adb logcat -d | grep ULTRAPROBE | grep WORDREPLY | tail -20
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE WORDREPLY LAUNCH"
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
           sleep 3
@@ -549,8 +689,7 @@ jobs:
             /tmp/screen-icon.png
             /tmp/screen-icon2.png
             /tmp/screen-gallery.png
-            /tmp/screen-style-3.png
-            /tmp/screen-style-5.png
-            /tmp/screen-style-11.png
-            /tmp/screen-style-13.png
+            /tmp/screen-persist1.png
+            /tmp/screen-persist2.png
+            /tmp/screen-wordreply.png
           if-no-files-found: warn
