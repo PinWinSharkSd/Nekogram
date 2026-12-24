@@ -64,6 +64,9 @@ public class UltroShapesGalleryFragment extends BaseFragment {
 
         private final Paint namePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint selectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint backdropPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint hairlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final android.graphics.Path hairlinePath = new android.graphics.Path();
         private final Paint hintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF cell = new RectF();
 
@@ -77,6 +80,13 @@ public class UltroShapesGalleryFragment extends BaseFragment {
             selectionPaint.setStyle(Paint.Style.STROKE);
             selectionPaint.setStrokeWidth(AndroidUtilities.dp(1.5f));
             selectionPaint.setColor(0xff4aa3ff);
+            // the gallery is about the shape, so every preview sits on the same neutral light
+            // backdrop and uses the same bubble colour: a dark shape can never sink into a dark
+            // background here.
+            backdropPaint.setColor(0xffeef2f7);
+            hairlinePaint.setStyle(Paint.Style.STROKE);
+            hairlinePaint.setStrokeWidth(Math.max(1f, AndroidUtilities.dp(1)));
+            hairlinePaint.setColor(0x33000000);
         }
 
         private int cellHeight() {
@@ -99,6 +109,7 @@ public class UltroShapesGalleryFragment extends BaseFragment {
                 cell.set(left + AndroidUtilities.dp(3), top,
                         left + cellWidth - AndroidUtilities.dp(3), top + cellHeight - AndroidUtilities.dp(3));
 
+                canvas.drawRoundRect(cell, AndroidUtilities.dp(6), AndroidUtilities.dp(6), backdropPaint);
                 if (UltroBubbles.shape == i) {
                     canvas.drawRoundRect(cell, AndroidUtilities.dp(6), AndroidUtilities.dp(6), selectionPaint);
                 }
@@ -107,8 +118,14 @@ public class UltroShapesGalleryFragment extends BaseFragment {
                 final int bubbleHeight = Math.min(AndroidUtilities.dp(32), (int) cell.height() - AndroidUtilities.dp(16));
                 final int bubbleLeft = (int) (cell.left + AndroidUtilities.dp(6));
                 final int bubbleTop = (int) (cell.top + AndroidUtilities.dp(4));
+                final UltroShapes.Def def = UltroShapes.get(i);
                 UltroBubblePainter.draw(canvas, bubbleLeft, bubbleTop, bubbleLeft + bubbleWidth, bubbleTop + bubbleHeight,
-                        UltroShapes.get(i), Theme.getColor(Theme.key_chat_inBubble), false, AndroidUtilities.density);
+                        def, 0xff26323f, false, AndroidUtilities.density);
+                UltroBubblePainter.buildPath(hairlinePath, bubbleLeft, bubbleTop, bubbleLeft + bubbleWidth, bubbleTop + bubbleHeight,
+                        def, false, AndroidUtilities.density);
+                if (!hairlinePath.isEmpty()) {
+                    canvas.drawPath(hairlinePath, hairlinePaint);
+                }
 
                 namePaint.setColor(UltroBubbles.shape == i ? 0xff4aa3ff : 0xffdfe8f2);
                 canvas.drawText(UltroShapes.shortName(i), cell.centerX(),

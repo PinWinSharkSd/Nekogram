@@ -50,7 +50,7 @@ public final class UltroShapes {
             new Def("تيليجرام الكلاسيكي", "كلاسيكي", "شكل تيليجرام الأصلي بذيل", 0, false, TAIL_NONE, 0, false, 0, 0, false, false, false),
             new Def("بدون ذيل", "بدون ذيل", "زوايا كبيرة و من غير ذيل", 20, false, TAIL_NONE, 0, true, 0, 0, false, false, false),
             new Def("مربّع", "مربّع", "زوايا ٢dp حادّة", 2, false, TAIL_NONE, 0, false, 0, 0, false, false, false),
-            new Def("آي مسج", "آي مسج", "زوايا ١٨dp و فقاعة أعرض", 18, false, TAIL_NONE, 0, false, -4, 0, false, false, false),
+            new Def("آي مسج", "آي مسج", "زوايا ١٤dp، فقاعة أعرض و أفتح", 14, false, TAIL_NONE, 0, false, -10, 0, false, false, true),
             new Def("واتساب", "واتساب", "زوايا ٨dp و ذيل صغير", 8, false, TAIL_SMALL, 0, false, 0, 0, false, false, false),
             new Def("حبّة", "حبّة", "الفقاعة بيضاوية بالكامل", 0, true, TAIL_NONE, 0, false, 0, 0, false, false, false),
             new Def("بحدود", "بحدود", "تعبئة خفيفة جدًا و حد قوي", 18, false, TAIL_NONE, 2, false, 0, 0, true, false, false),

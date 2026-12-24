@@ -89,8 +89,13 @@ public class UltroPreviewFragment extends BaseFragment {
         protected void onDraw(Canvas canvas) {
             final int w = getWidth();
             final int h = getHeight();
+            // the same light or dark ground the app is in, so the bubble colours read the way they
+            // do in a real chat instead of white-on-black
+            final boolean dark = Theme.isCurrentThemeDark();
             backgroundPaint.setShader(new LinearGradient(0, 0, w, h,
-                    new int[]{0xff14263c, 0xff35204a, 0xff0f3536}, null, Shader.TileMode.CLAMP));
+                    dark ? new int[]{0xff14263c, 0xff35204a, 0xff0f3536}
+                         : new int[]{0xffdbe7f3, 0xffe9e3f3, 0xffd9ecec},
+                    null, Shader.TileMode.CLAMP));
             canvas.drawRect(0, 0, w, h, backgroundPaint);
             backgroundPaint.setShader(null);
 
@@ -98,7 +103,7 @@ public class UltroPreviewFragment extends BaseFragment {
             final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             labelPaint.setTextSize(AndroidUtilities.dp(13));
             labelPaint.setTextAlign(Paint.Align.CENTER);
-            labelPaint.setColor(0xffdfe8f2);
+            labelPaint.setColor(Theme.isCurrentThemeDark() ? 0xffdfe8f2 : 0xff3a4a5c);
             final int shown = UltroBubbles.currentShape();
             canvas.drawText(UltroShapes.name(shown) + "  #" + shown, w / 2f, AndroidUtilities.dp(18), labelPaint);
 
