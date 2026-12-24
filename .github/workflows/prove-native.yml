@@ -201,15 +201,24 @@ jobs:
           print('probe added')
           PY
 
-      - name: Write local.properties
+      - name: Write the API credentials file and local.properties
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: |
+          if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
+            echo "::error::TELEGRAM_APP_ID and TELEGRAM_APP_HASH secrets are not set for this repository."
+            exit 1
+          fi
+          {
+            echo "apiId=$APP_ID"
+            echo "apiHash=$APP_HASH"
+          } > api.properties
           {
             echo "storeFile=$GITHUB_WORKSPACE/modsign/keystore.jks"
             echo "storePassword=ultro2026"
             echo "keyAlias=ultro"
             echo "keyPassword=ultro2026"
-            echo "apiId=4"
-            echo "apiHash=014b35b6184100b085b0d0572f9b5103"
             echo "mapsApiKey="
           } >> local.properties
           mkdir -p ~/.gradle

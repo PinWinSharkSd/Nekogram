@@ -104,24 +104,27 @@ jobs:
           print('arm64 only')
           PY
 
-      - name: Write local.properties
+      - name: Write the API credentials file and local.properties
         env:
           APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
           APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: |
+          # MOD BY @ULTRO_N - the API credentials live in one file, api.properties, and come
+          # from the repository secrets. Nekogram's published pair is never used as a fallback:
+          # Telegram answers it with API_ID_PUBLISHED_FLOOD.
           if [ -z "$APP_ID" ] || [ -z "$APP_HASH" ]; then
-            # Nekogram's own source ships a working pair in BuildVars.java.
-            APP_ID=4
-            APP_HASH=014b35b6184100b085b0d0572f9b5103
-            echo "No TELEGRAM_APP_ID / TELEGRAM_APP_HASH secrets set - using the pair Nekogram itself ships."
+            echo "::error::TELEGRAM_APP_ID and TELEGRAM_APP_HASH secrets are not set for this repository."
+            exit 1
           fi
+          {
+            echo "apiId=$APP_ID"
+            echo "apiHash=$APP_HASH"
+          } > api.properties
           {
             echo "storeFile=$GITHUB_WORKSPACE/modsign/keystore.jks"
             echo "storePassword=ultro2026"
             echo "keyAlias=ultro"
             echo "keyPassword=ultro2026"
-            echo "apiId=$APP_ID"
-            echo "apiHash=$APP_HASH"
             echo "mapsApiKey="
           } >> local.properties
           mkdir -p ~/.gradle

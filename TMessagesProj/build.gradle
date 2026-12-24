@@ -182,6 +182,17 @@ android {
         localProperties.load(project.rootProject.file('local.properties').newDataInputStream())
     }
 
+    // MOD BY @ULTRO_N - the Telegram API credentials live in one file at the repo root,
+    // api.properties (apiId / apiHash). It is git-ignored; the CI writes it from the
+    // TELEGRAM_APP_ID and TELEGRAM_APP_HASH repository secrets. local.properties stays as
+    // a fallback so an older local setup keeps working.
+    Properties apiProperties = new Properties()
+    if (project.rootProject.file('api.properties').exists()) {
+        apiProperties.load(project.rootProject.file('api.properties').newDataInputStream())
+    }
+    def apiId = apiProperties.getProperty('apiId', localProperties.getProperty('apiId', '0'))
+    def apiHash = apiProperties.getProperty('apiHash', localProperties.getProperty('apiHash', ''))
+
     buildTypes {
         debug {
             buildConfigField("long", "VERSION_CODE", "${APP_VERSION_CODE}")
@@ -191,8 +202,8 @@ android {
             buildConfigField("boolean", "DEBUG_VERSION", "false")
             buildConfigField("boolean", "DEBUG_PRIVATE_VERSION", "false")
 
-            buildConfigField("int","API_ID", "${localProperties.get("apiId", 0)}")
-            buildConfigField("String","API_HASH", "\"${localProperties.get("apiHash")}\"")
+            buildConfigField("int","API_ID", "${apiId}")
+            buildConfigField("String","API_HASH", "\"${apiHash}\"")
             buildConfigField("String","SENTRY_DSN", "\"${localProperties.get("sentryDsn")}\"")
             buildConfigField("long","HELPER_BOT_ID", "${localProperties.get("helperBotId", 0)}")
             buildConfigField("String","HELPER_BOT_USERNAME", "\"${localProperties.get("helperBotUsername")}\"")
@@ -206,8 +217,8 @@ android {
             buildConfigField("boolean", "DEBUG_VERSION", "false")
             buildConfigField("boolean", "DEBUG_PRIVATE_VERSION", "false")
 
-            buildConfigField("int","API_ID", "${localProperties.get("apiId", 0)}")
-            buildConfigField("String","API_HASH", "\"${localProperties.get("apiHash")}\"")
+            buildConfigField("int","API_ID", "${apiId}")
+            buildConfigField("String","API_HASH", "\"${apiHash}\"")
             buildConfigField("String","SENTRY_DSN", "\"${localProperties.get("sentryDsn")}\"")
             buildConfigField("long","HELPER_BOT_ID", "${localProperties.get("helperBotId", 0)}")
             buildConfigField("String","HELPER_BOT_USERNAME", "\"${localProperties.get("helperBotUsername")}\"")

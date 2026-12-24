@@ -16,3 +16,6 @@ TMessagesProj_AppHuawei/afat/
 google-services.json
 sentry.properties
 TMessagesProj/jni/ffmpeg/build_android
+
+# MOD BY @ULTRO_N - real API credentials, never committed (public repo)
+api.properties
