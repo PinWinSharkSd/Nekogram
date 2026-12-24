@@ -314,6 +314,10 @@ jobs:
           sleep 14
           adb exec-out screencap -p > /tmp/screen-antidelete.png
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE ANTI-DELETE LAUNCH"
+          echo "=== launcher icon ==="
+          adb shell input keyevent KEYCODE_HOME
+          sleep 5
+          adb exec-out screencap -p > /tmp/screen-icon.png
           echo "=== resumed activity ==="
           adb shell dumpsys activity activities | grep -E "mResumedActivity" | head -3
           echo "=== view hierarchy ==="
@@ -359,4 +363,5 @@ jobs:
             /tmp/screen-master-on.png
             /tmp/screen-master-off.png
             /tmp/screen-antidelete.png
+            /tmp/screen-icon.png
           if-no-files-found: warn
