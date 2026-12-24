@@ -12,7 +12,6 @@ import android.widget.FrameLayout;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
 
 /**
@@ -104,17 +103,12 @@ public class UltroShapesGalleryFragment extends BaseFragment {
                     canvas.drawRoundRect(cell, AndroidUtilities.dp(6), AndroidUtilities.dp(6), selectionPaint);
                 }
 
-                final MessageDrawable drawable = Theme.chat_msgInDrawable;
-                if (drawable != null) {
-                    final int bubbleWidth = (int) (cell.width() - AndroidUtilities.dp(12));
-                    final int bubbleHeight = Math.min(AndroidUtilities.dp(34), (int) cell.height() - AndroidUtilities.dp(18));
-                    final int bubbleLeft = (int) (cell.left + AndroidUtilities.dp(6));
-                    final int bubbleTop = (int) (cell.top + AndroidUtilities.dp(4));
-                    UltroBubbles.previewShape = i;
-                    drawable.setBounds(bubbleLeft, bubbleTop, bubbleLeft + bubbleWidth, bubbleTop + bubbleHeight);
-                    drawable.draw(canvas);
-                    UltroBubbles.previewShape = -1;
-                }
+                final int bubbleWidth = (int) (cell.width() - AndroidUtilities.dp(12));
+                final int bubbleHeight = Math.min(AndroidUtilities.dp(32), (int) cell.height() - AndroidUtilities.dp(16));
+                final int bubbleLeft = (int) (cell.left + AndroidUtilities.dp(6));
+                final int bubbleTop = (int) (cell.top + AndroidUtilities.dp(4));
+                UltroBubblePainter.draw(canvas, bubbleLeft, bubbleTop, bubbleLeft + bubbleWidth, bubbleTop + bubbleHeight,
+                        UltroShapes.get(i), Theme.getColor(Theme.key_chat_inBubble), false, AndroidUtilities.density);
 
                 namePaint.setColor(UltroBubbles.shape == i ? 0xff4aa3ff : 0xffdfe8f2);
                 canvas.drawText(UltroShapes.shortName(i), cell.centerX(),

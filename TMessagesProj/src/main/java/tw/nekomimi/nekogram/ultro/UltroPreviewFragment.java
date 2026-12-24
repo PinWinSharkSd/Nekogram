@@ -14,7 +14,6 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
 
 /**
@@ -95,7 +94,15 @@ public class UltroPreviewFragment extends BaseFragment {
             canvas.drawRect(0, 0, w, h, backgroundPaint);
             backgroundPaint.setShader(null);
 
-            int top = AndroidUtilities.dp(24);
+            // the shape this screen is showing, so a screenshot names its own shape
+            final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            labelPaint.setTextSize(AndroidUtilities.dp(13));
+            labelPaint.setTextAlign(Paint.Align.CENTER);
+            labelPaint.setColor(0xffdfe8f2);
+            final int shown = UltroBubbles.currentShape();
+            canvas.drawText(UltroShapes.name(shown) + "  #" + shown, w / 2f, AndroidUtilities.dp(18), labelPaint);
+
+            int top = AndroidUtilities.dp(30);
             for (int i = 0; i < inTexts.length; i++) {
                 top = drawBubble(canvas, inTexts[i], false, top, w);
                 top = drawBubble(canvas, outTexts[i], true, top, w);
@@ -108,16 +115,10 @@ public class UltroPreviewFragment extends BaseFragment {
             final int bubbleHeight = AndroidUtilities.dp(54);
             final int left = out ? width - bubbleWidth - AndroidUtilities.dp(10) : AndroidUtilities.dp(10);
 
-            final MessageDrawable drawable = out ? Theme.chat_msgOutDrawable : Theme.chat_msgInDrawable;
-            if (drawable != null) {
-                drawable.setBounds(left, top, left + bubbleWidth, top + bubbleHeight);
-                drawable.draw(canvas);
-            } else {
-                final Paint fallback = new Paint(Paint.ANTI_ALIAS_FLAG);
-                fallback.setColor(out ? 0xff2b5278 : 0xff1c2a3a);
-                canvas.drawRoundRect(left, top, left + bubbleWidth, top + bubbleHeight,
-                        AndroidUtilities.dp(16), AndroidUtilities.dp(16), fallback);
-            }
+            // the same painter the chat cell uses, so this is the real shape and not a copy
+            final int color = Theme.getColor(out ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
+            UltroBubblePainter.draw(canvas, left, top, left + bubbleWidth, top + bubbleHeight,
+                    UltroBubbles.current(), color, out, AndroidUtilities.density);
 
             textPaint.setColor(Theme.getColor(out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn));
             canvas.drawText(text, left + bubbleWidth - AndroidUtilities.dp(14), top + AndroidUtilities.dp(26), textPaint);
