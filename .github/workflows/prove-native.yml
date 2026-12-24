@@ -338,7 +338,9 @@ jobs:
           adb shell settings put global window_animation_scale 0
           apk=$(find TMessagesProj_App/build/outputs -name '*.apk' | head -1)
           echo "installing $apk"
-          adb install -r -t "$apk"
+          # a fresh install, so the launcher cannot keep an icon cached from an earlier build
+          adb uninstall com.ultro.nekogram || true
+          adb install -t "$apk"
           adb logcat -c
           echo "=== launch 1: master switch ==="
           timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity
