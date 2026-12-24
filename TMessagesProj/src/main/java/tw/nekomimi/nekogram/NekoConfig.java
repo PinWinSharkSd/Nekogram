@@ -151,7 +151,9 @@ public class NekoConfig {
     public static boolean ghostNoUpload = false;
     public static boolean ghostAutoOffline = false;
     public static boolean ghostReadOnInteract = false;
-    public static boolean ghostAntiDelete = false;
+    // MOD BY @ULTRO_N - on from the first launch: a message someone deletes for everyone stays in
+    // the chat, dimmed and marked, without Ali having to find the switch first.
+    public static boolean ghostAntiDelete = true;
     public static boolean ghostIndicator = true;
 
     // The master switch is its own state, and it remembers what each option was before it
@@ -293,7 +295,7 @@ public class NekoConfig {
             ghostNoUpload = preferences.getBoolean("ghostNoUpload", false);
             ghostAutoOffline = preferences.getBoolean("ghostAutoOffline", false);
             ghostReadOnInteract = preferences.getBoolean("ghostReadOnInteract", false);
-            ghostAntiDelete = preferences.getBoolean("ghostAntiDelete", false);
+            ghostAntiDelete = preferences.getBoolean("ghostAntiDelete", true);
             ghostMaster = preferences.getBoolean("ghostMaster", false);
             ghostPrevNoRead = preferences.getBoolean("ghostPrevNoRead", false);
             ghostPrevNoReadStories = preferences.getBoolean("ghostPrevNoReadStories", false);

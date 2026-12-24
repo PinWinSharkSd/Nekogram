@@ -211,9 +211,13 @@ jobs:
       - name: Check each APK carries its own ABI, and report what takes the space
         run: |
           set -e
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1)
           for apk in TMessagesProj_App/build/outputs/apk/release/*.apk; do
             echo "== $apk ($(stat -c%s "$apk") bytes)"
             unzip -l "$apk" | grep -oE "lib/[^/]+/" | sort -u
+            if [ -n "$aapt" ]; then
+              "$aapt" dump badging "$apk" | grep -E "^package:|^sdkVersion|^targetSdkVersion|^application-label:|^native-code" || true
+            fi
           done
           python3 - <<'PY'
           import collections, glob, os, re, zipfile

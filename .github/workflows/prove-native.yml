@@ -131,6 +131,10 @@ jobs:
                   final int probeShape = getIntent() != null ? getIntent().getIntExtra("shape", 0) : 0;
                   probeHandler.postDelayed(() -> probeBubbles(probeShape), 4000);
               } else {
+              probeHandler.postDelayed(() -> android.util.Log.i("ULTRAPROBE", "VERSION name="
+                      + org.telegram.messenger.BuildVars.BUILD_VERSION_STRING
+                      + " antiDeleteDefault=" + tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete
+                      + " masterDefault=" + tw.nekomimi.nekogram.NekoConfig.ghostMaster), 1500);
               probeHandler.postDelayed(() -> probeOpenSection("section opened"), 7000);
               probeHandler.postDelayed(() -> {
                   tw.nekomimi.nekogram.NekoConfig.toggleGhostMaster();
