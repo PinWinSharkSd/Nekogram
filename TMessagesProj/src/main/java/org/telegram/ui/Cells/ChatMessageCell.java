@@ -17620,6 +17620,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.translate(-getBoundsLeft(), 0);
         }
 
+        final int ultroDeletedLayer = currentMessageObject.ultroDeleted
+                ? canvas.saveLayerAlpha(0, 0, getMeasuredWidth(), getMeasuredHeight(), 140)
+                : -1;
         drawBackgroundInternal(canvas, false);
         if (isHighlightedAnimated) {
             long newTime = System.currentTimeMillis();
@@ -17818,7 +17821,56 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.restoreToCount(restoreToSponosoredAlpha);
         }
 
+        if (ultroDeletedLayer != -1) {
+            canvas.restoreToCount(ultroDeletedLayer);
+            drawUltroDeletedBadge(canvas);
+        }
+
         canvas.restoreToCount(restore);
+    }
+
+    /**
+     * MOD BY @ULTRO_N - anti-delete.
+     *
+     * A kept message is drawn dimmed instead of carrying a marker inside its own text. This
+     * small badge sits in the free bottom-left corner of the bubble, so the text stays
+     * untouched, readable, selectable and copyable.
+     */
+    private static TextPaint ultroDeletedBadgePaint;
+    private static final Paint ultroDeletedBadgeBackground = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final String ULTRO_DELETED_LABEL = "\u0645\u062D\u0630\u0648\u0641\u0629";
+
+    private void drawUltroDeletedBadge(Canvas canvas) {
+        if (currentBackgroundDrawable == null || currentMessageObject == null) {
+            return;
+        }
+        final Rect bubble = currentBackgroundDrawable.getBounds();
+        if (bubble.width() <= 0 || bubble.height() <= 0) {
+            return;
+        }
+        if (ultroDeletedBadgePaint == null) {
+            ultroDeletedBadgePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+            ultroDeletedBadgePaint.setTypeface(AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM));
+        }
+        ultroDeletedBadgePaint.setTextSize(AndroidUtilities.dp(10));
+        ultroDeletedBadgePaint.setColor(0xffffffff);
+        final Paint.FontMetrics metrics = ultroDeletedBadgePaint.getFontMetrics();
+        final float textHeight = metrics.descent - metrics.ascent;
+        final float textWidth = ultroDeletedBadgePaint.measureText(ULTRO_DELETED_LABEL);
+        final float paddingH = AndroidUtilities.dp(5);
+        final float paddingV = AndroidUtilities.dp(1.5f);
+        final float width = textWidth + paddingH * 2;
+        final float height = textHeight + paddingV * 2;
+        // A bubble narrower than the badge keeps the dimming and drops the badge instead of
+        // drawing it across the text.
+        if (bubble.width() < width + AndroidUtilities.dp(16)) {
+            return;
+        }
+        final float left = bubble.left + AndroidUtilities.dp(8);
+        final float top = bubble.bottom - AndroidUtilities.dp(6) - height;
+        ultroDeletedBadgeBackground.setColor(0x66000000);
+        canvas.drawRoundRect(left, top, left + width, top + height, height / 2f, height / 2f, ultroDeletedBadgeBackground);
+        canvas.drawText(ULTRO_DELETED_LABEL, left + paddingH, top + paddingV - metrics.ascent, ultroDeletedBadgePaint);
     }
 
     public void drawBackgroundInternal(Canvas canvas, boolean fromParent) {

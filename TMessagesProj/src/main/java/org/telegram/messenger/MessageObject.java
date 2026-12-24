@@ -237,6 +237,9 @@ public class MessageObject {
     public int dateKeyInt;
     public String monthKey;
     public boolean deleted;
+
+    /** MOD BY @ULTRO_N - anti-delete: the other side deleted this message and we kept it. */
+    public boolean ultroDeleted;
     public boolean deletedByThanos;
     public float audioProgress;
     public float forceSeekTo = -1;

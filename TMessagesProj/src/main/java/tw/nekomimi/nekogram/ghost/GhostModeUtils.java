@@ -220,15 +220,10 @@ public final class GhostModeUtils {
     }
 
     private static void markKept(MessageObject obj) {
-        obj.deleted = true;
-        TLRPC.Message message = obj.messageOwner;
-        if (message == null) {
-            return;
-        }
-        final String marker = "\uD83D\uDDD1 ";
-        if (!TextUtils.isEmpty(message.message) && !message.message.startsWith(marker)) {
-            message.message = marker + message.message;
-        }
+        // MOD BY @ULTRO_N - the message text is never touched: what it said stays exactly what it
+        // said, copying it gives the original text, and nothing is written in front of it.
+        // The deleted state is a flag the cell reads while drawing the row.
+        obj.ultroDeleted = true;
     }
 
     private static void log(String what) {
