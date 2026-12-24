@@ -254,7 +254,7 @@ jobs:
           APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: |
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace --no-daemon \
+          ./gradlew assembleRelease --stacktrace --no-daemon --no-build-cache \
             -PapiId="$APP_ID" -PapiHash="$APP_HASH" \
             -x uploadSentryProguardMappingsRelease \
             -x uploadSentryNativeSymbolsForRelease \
