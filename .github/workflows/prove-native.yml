@@ -147,39 +147,68 @@ jobs:
           s = s.replace(anchor, hook, 1)
           helper = """
               private void probeAntiDelete(String when) {
+                  probeAntiDeleteCase(when + "_HISTORY", true, false, when.equals("ON"));
+                  probeAntiDeleteCase(when + "_NEW", false, false, when.equals("ON"));
+                  probeAntiDeleteCase(when + "_CHANNEL", true, true, when.equals("ON"));
+              }
+
+              private void probeAntiDeleteCase(String label, boolean fromHistory, boolean channel, boolean enabled) {
                   try {
-                      tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(when.equals("ON"));
+                      tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(enabled);
                       org.telegram.messenger.MessagesController controller =
                               org.telegram.messenger.MessagesController.getInstance(org.telegram.messenger.UserConfig.selectedAccount);
-                      boolean enabled = tw.nekomimi.nekogram.NekoConfig.ghostAntiDelete;
-                      int id = when.equals("ON") ? 987654321 : 987654322;
+                      int id = 987600000 + Math.abs(label.hashCode() % 1000);
+                      long dialogId = channel ? -1001234567890L : 777L;
                       org.telegram.tgnet.TLRPC.TL_message raw = new org.telegram.tgnet.TLRPC.TL_message();
                       raw.id = id;
-                      raw.dialog_id = 777L;
-                      raw.peer_id = new org.telegram.tgnet.TLRPC.TL_peerUser();
-                      raw.peer_id.user_id = 777L;
+                      raw.dialog_id = dialogId;
+                      if (channel) {
+                          org.telegram.tgnet.TLRPC.TL_peerChannel peer = new org.telegram.tgnet.TLRPC.TL_peerChannel();
+                          peer.channel_id = 1234567890L;
+                          raw.peer_id = peer;
+                      } else {
+                          org.telegram.tgnet.TLRPC.TL_peerUser peer = new org.telegram.tgnet.TLRPC.TL_peerUser();
+                          peer.user_id = 777L;
+                          raw.peer_id = peer;
+                      }
                       raw.date = (int) (System.currentTimeMillis() / 1000);
-                      raw.message = "probe: message the other side deletes";
+                      raw.message = "probe " + label;
                       org.telegram.messenger.MessageObject obj = new org.telegram.messenger.MessageObject(
                               org.telegram.messenger.UserConfig.selectedAccount, raw, false, false);
-                      controller.dialogMessagesByIds.put(id, obj);
+                      if (fromHistory) {
+                          java.util.ArrayList<org.telegram.messenger.MessageObject> list = controller.dialogMessage.get(dialogId);
+                          if (list == null) {
+                              list = new java.util.ArrayList<>();
+                              controller.dialogMessage.put(dialogId, list);
+                          }
+                          list.add(obj);
+                      } else {
+                          controller.dialogMessagesByIds.put(id, obj);
+                      }
                       java.util.ArrayList<org.telegram.tgnet.TLRPC.Update> arr = new java.util.ArrayList<>();
-                      org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages upd =
-                              new org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages();
-                      upd.messages.add(id);
-                      upd.pts = 1;
-                      upd.pts_count = 1;
-                      arr.add(upd);
-                      boolean handled = controller.processUpdateArray(arr, null, null, false, 0);
-                      org.telegram.messenger.MessageObject after = controller.dialogMessagesByIds.get(id);
-                      android.util.Log.i("ULTRAPROBE", "ANTIDELETE " + when
+                      if (channel) {
+                          org.telegram.tgnet.tl.TL_update.TL_updateDeleteChannelMessages upd =
+                                  new org.telegram.tgnet.tl.TL_update.TL_updateDeleteChannelMessages();
+                          upd.channel_id = 1234567890L;
+                          upd.messages.add(id);
+                          upd.pts = 1;
+                          upd.pts_count = 1;
+                          arr.add(upd);
+                      } else {
+                          org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages upd =
+                                  new org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages();
+                          upd.messages.add(id);
+                          upd.pts = 1;
+                          upd.pts_count = 1;
+                          arr.add(upd);
+                      }
+                      controller.processUpdateArray(arr, null, null, false, 0);
+                      android.util.Log.i("ULTRAPROBE", "ANTIDELETE " + label
                               + ": toggle=" + enabled
-                              + " handled=" + handled
-                              + " stillPresent=" + (after != null)
-                              + " markedDeleted=" + (after != null && after.deleted)
-                              + " text=" + (after != null && after.messageOwner != null ? after.messageOwner.message : "null"));
+                              + " markedDeleted=" + obj.deleted
+                              + " text=" + (obj.messageOwner != null ? obj.messageOwner.message : "null"));
                   } catch (Throwable t) {
-                      android.util.Log.e("ULTRAPROBE", "ANTIDELETE " + when + " failed", t);
+                      android.util.Log.e("ULTRAPROBE", "ANTIDELETE " + label + " failed", t);
                   }
               }
 

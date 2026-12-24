@@ -167,21 +167,35 @@ public final class GhostModeUtils {
             return;
         }
         final ArrayList<MessageObject> kept = new ArrayList<>();
-        if (dialogId == 0) {
-            for (int i = 0; i < ids.size(); i++) {
-                MessageObject obj = controller.dialogMessagesByIds.get(ids.get(i));
-                if (obj != null) {
-                    kept.add(obj);
-                }
+        // Messages that arrived as updates live in the by-id cache; messages loaded from a chat's
+        // history live only in that chat's list. Both have to be searched, otherwise an older
+        // message that the other side deletes is not found and the deletion goes through.
+        for (int i = 0; i < ids.size(); i++) {
+            MessageObject obj = controller.dialogMessagesByIds.get(ids.get(i));
+            if (obj != null && !kept.contains(obj)) {
+                kept.add(obj);
             }
-        } else {
+        }
+        final ArrayList<ArrayList<MessageObject>> lists = new ArrayList<>();
+        if (dialogId != 0) {
             ArrayList<MessageObject> list = controller.dialogMessage.get(dialogId);
             if (list != null) {
-                for (int i = 0; i < list.size(); i++) {
-                    MessageObject obj = list.get(i);
-                    if (obj != null && ids.contains(obj.getId())) {
-                        kept.add(obj);
-                    }
+                lists.add(list);
+            }
+        } else {
+            for (int a = 0, n = controller.dialogMessage.size(); a < n; a++) {
+                ArrayList<MessageObject> list = controller.dialogMessage.valueAt(a);
+                if (list != null) {
+                    lists.add(list);
+                }
+            }
+        }
+        for (int a = 0; a < lists.size(); a++) {
+            ArrayList<MessageObject> list = lists.get(a);
+            for (int i = 0; i < list.size(); i++) {
+                MessageObject obj = list.get(i);
+                if (obj != null && ids.contains(obj.getId()) && !kept.contains(obj)) {
+                    kept.add(obj);
                 }
             }
         }
