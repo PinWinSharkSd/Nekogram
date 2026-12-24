@@ -476,21 +476,19 @@ jobs:
           sleep 10
           adb exec-out screencap -p > /tmp/screen-gallery.png
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE GALLERY LAUNCH"
-          shoottheme() {
+          shootstyle() {
             adb shell am force-stop com.ultro.nekogram
             sleep 2
             timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity \
-              --es probe themes --ei theme "$1" >/dev/null
+              --es probe bubbles --ei shape "$1" >/dev/null
             sleep 10
-            adb exec-out screencap -p > "/tmp/screen-theme-$1.png"
-            adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE THEME $1 LAUNCH"
+            adb exec-out screencap -p > "/tmp/screen-style-$1.png"
+            adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE STYLE $1 LAUNCH"
           }
-          shoottheme 0
-          shoottheme 1
-          shoottheme 2
-          shoottheme 3
-          shoottheme 4
-          shoottheme 5
+          shootstyle 3
+          shootstyle 5
+          shootstyle 11
+          shootstyle 13
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
           sleep 3
@@ -551,10 +549,8 @@ jobs:
             /tmp/screen-icon.png
             /tmp/screen-icon2.png
             /tmp/screen-gallery.png
-            /tmp/screen-theme-0.png
-            /tmp/screen-theme-1.png
-            /tmp/screen-theme-2.png
-            /tmp/screen-theme-3.png
-            /tmp/screen-theme-4.png
-            /tmp/screen-theme-5.png
+            /tmp/screen-style-3.png
+            /tmp/screen-style-5.png
+            /tmp/screen-style-11.png
+            /tmp/screen-style-13.png
           if-no-files-found: warn
