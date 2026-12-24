@@ -99,13 +99,13 @@ public class UltroShapesGalleryFragment extends BaseFragment {
             final int cellHeight = cellHeight();
             final int cellWidth = width / COLUMNS;
             hintPaint.setColor(0xff8fa4bd);
-            canvas.drawText("اضغط على أي شكل عشان تختاره", width / 2f, AndroidUtilities.dp(18), hintPaint);
+            canvas.drawText("اضغط على أي شكل عشان تختاره", width / 2f, AndroidUtilities.dp(20), hintPaint);
 
             for (int i = 0; i < UltroShapes.count(); i++) {
                 final int column = i % COLUMNS;
                 final int row = i / COLUMNS;
                 final float left = column * cellWidth;
-                final float top = AndroidUtilities.dp(26) + row * cellHeight;
+                final float top = AndroidUtilities.dp(34) + row * cellHeight;
                 cell.set(left + AndroidUtilities.dp(3), top,
                         left + cellWidth - AndroidUtilities.dp(3), top + cellHeight - AndroidUtilities.dp(3));
 
@@ -127,7 +127,7 @@ public class UltroShapesGalleryFragment extends BaseFragment {
                     canvas.drawPath(hairlinePath, hairlinePaint);
                 }
 
-                namePaint.setColor(UltroBubbles.shape == i ? 0xff4aa3ff : 0xffdfe8f2);
+                namePaint.setColor(UltroBubbles.shape == i ? 0xff1a73e8 : 0xff33465c);
                 canvas.drawText(UltroShapes.shortName(i), cell.centerX(),
                         cell.bottom - AndroidUtilities.dp(1), namePaint);
             }
@@ -141,7 +141,7 @@ public class UltroShapesGalleryFragment extends BaseFragment {
             final int cellWidth = getWidth() / COLUMNS;
             final int cellHeight = cellHeight();
             final int column = (int) (event.getX() / cellWidth);
-            final int row = (int) ((event.getY() - AndroidUtilities.dp(26)) / cellHeight);
+            final int row = (int) ((event.getY() - AndroidUtilities.dp(34)) / cellHeight);
             final int index = row * COLUMNS + column;
             if (index >= 0 && index < UltroShapes.count()) {
                 UltroBubbles.shape = index;
