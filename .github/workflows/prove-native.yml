@@ -349,7 +349,8 @@ jobs:
                       builder.setTitle("\u0631\u062f \u0639\u0644\u0649 \u0643\u0644\u0645\u0629");
                       builder.setItems(tw.nekomimi.nekogram.ultro.UltroWordReply.labels(
                               tw.nekomimi.nekogram.ultro.UltroWordReply.split(firstSample)), (d, w) -> {});
-                      showDialog(builder.create());
+                      // LaunchActivity.showDialog takes a dialog id, so show the dialog itself.
+                      builder.create().show();
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "WORDREPLY dialog failed", t);
                   }
