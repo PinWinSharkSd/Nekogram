@@ -1329,6 +1329,8 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_GIFT = 108;
     public final static int OPTION_EDIT_TODO = 109;
     public final static int OPTION_ADD_TO_TODO = 110;
+    // MOD BY @ULTRO_N - reply quoting a single word of the message
+    public final static int OPTION_ULTRO_WORD_REPLY = 121;
 
     public final static int OPTION_SUGGESTION_EDIT_PRICE = 111;
     public final static int OPTION_SUGGESTION_EDIT_TIME = 112;
@@ -35930,6 +35932,59 @@ public class ChatActivity extends BaseFragment implements
                 BulletinFactory.createSaveToGalleryBulletin(this, selectedObject.isVideo() && !selectedObject.isLivePhoto(), selectedObject.isLivePhoto(), themeDelegate).show();
                 break;
             }
+            case OPTION_ULTRO_WORD_REPLY: {
+                // MOD BY @ULTRO_N - list the message's words, then reply quoting only the picked
+                // one. Quoting by character offset keeps it correct for Arabic and RTL text.
+                if (selectedObject == null || selectedObject.messageOwner == null) {
+                    break;
+                }
+                final String ultroText = selectedObject.messageOwner.message;
+                if (TextUtils.isEmpty(ultroText)) {
+                    break;
+                }
+                final java.util.ArrayList<String> ultroWords = new java.util.ArrayList<>();
+                int ultroIndex = 0;
+                while (ultroIndex < ultroText.length() && ultroWords.size() < 40) {
+                    while (ultroIndex < ultroText.length() && Character.isWhitespace(ultroText.charAt(ultroIndex))) {
+                        ultroIndex++;
+                    }
+                    final int ultroStart = ultroIndex;
+                    while (ultroIndex < ultroText.length() && !Character.isWhitespace(ultroText.charAt(ultroIndex))) {
+                        ultroIndex++;
+                    }
+                    if (ultroIndex > ultroStart) {
+                        final String ultroWord = ultroText.substring(ultroStart, ultroIndex);
+                        if (!ultroWords.contains(ultroWord)) {
+                            ultroWords.add(ultroWord);
+                        }
+                    }
+                }
+                if (ultroWords.isEmpty()) {
+                    break;
+                }
+                final MessageObject ultroMessage = selectedObject;
+                final CharSequence[] ultroItems = ultroWords.toArray(new CharSequence[0]);
+                final org.telegram.ui.ActionBar.AlertDialog.Builder ultroBuilder =
+                        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+                ultroBuilder.setTitle("رد على كلمة");
+                ultroBuilder.setItems(ultroItems, (ultroDialog, ultroWhich) -> {
+                    final String ultroWord = ultroWords.get(ultroWhich);
+                    final int ultroAt = ultroText.indexOf(ultroWord);
+                    if (ultroAt < 0) {
+                        return;
+                    }
+                    final ReplyQuote ultroQuote = ReplyQuote.from(ultroMessage, ultroAt, ultroAt + ultroWord.length());
+                    if (ultroQuote.getText() == null) {
+                        return;
+                    }
+                    showFieldPanelForReplyQuote(ultroMessage, ultroQuote);
+                    if (chatActivityEnterView != null) {
+                        chatActivityEnterView.openKeyboard();
+                    }
+                });
+                showDialog(ultroBuilder.create());
+                break;
+            }
             case OPTION_REPLY: {
                 if (selectedObject != null && currentChat != null && (ChatObject.isNotInChat(currentChat) && !ChatObject.isMonoForum(currentChat) && !isThreadChat() || ChatObject.isChannel(currentChat) && !ChatObject.canPost(currentChat) && !currentChat.megagroup || !ChatObject.canSendMessages(currentChat))) {
                     if (selectedObject.messageOwner != null && selectedObject.messageOwner.noforwards) {
@@ -48398,6 +48453,13 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Reply));
                     options.add(OPTION_REPLY);
                     icons.add(R.drawable.menu_reply);
+                    // MOD BY @ULTRO_N - a reply that quotes one word instead of the whole message
+                    if (selectedObject != null && selectedObject.messageOwner != null
+                            && !TextUtils.isEmpty(selectedObject.messageOwner.message)) {
+                        items.add("رد على كلمة");
+                        options.add(OPTION_ULTRO_WORD_REPLY);
+                        icons.add(R.drawable.menu_reply);
+                    }
                 }
                 if (!isThreadChat() && chatMode != MODE_SCHEDULED && primaryMessage != null && primaryMessage.hasReplies() && currentChat.megagroup && primaryMessage.canViewThread()) {
                     items.add(LocaleController.formatPluralString("ViewReplies", primaryMessage.getRepliesCount()));
