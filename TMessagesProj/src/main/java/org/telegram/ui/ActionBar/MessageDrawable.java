@@ -28,7 +28,7 @@ import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 
 import tw.nekomimi.nekogram.ultro.UltroBubbles;
 import tw.nekomimi.nekogram.ultro.UltroBubblePainter;
-import tw.nekomimi.nekogram.ultro.UltroShapes;
+import tw.nekomimi.nekogram.ultro.UltroStyles;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -929,26 +929,25 @@ public class MessageDrawable extends Drawable {
     // === MOD BY @ULTRO_N - the bubble shape catalogue ===
 
     private void buildUltroPath(Path path, Rect bounds, int padding) {
-        final UltroShapes.Def def = UltroBubbles.current();
-        final float inset = dp(def.insetDp);
+        final UltroStyles.Style style = UltroBubbles.current();
+        final float inset = dp(style.insetDp);
         UltroBubblePainter.buildPath(path,
                 bounds.left + padding + inset, bounds.top + padding + inset,
                 bounds.right - padding - inset, bounds.bottom - padding - inset,
-                def, isOut, AndroidUtilities.density);
+                style, isOut, AndroidUtilities.density);
     }
 
     private void drawUltroShape(Canvas canvas, Rect bounds) {
         if (bounds.width() <= 0 || bounds.height() <= 0) {
             return;
         }
-        final UltroShapes.Def def = UltroBubbles.current();
+        final UltroStyles.Style style = UltroBubbles.current();
         final int padding = dp(2);
-        final float inset = dp(def.insetDp);
-        final int base = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
+        final float inset = dp(style.insetDp);
         UltroBubblePainter.draw(canvas,
                 bounds.left + padding + inset, bounds.top + padding + inset,
                 bounds.right - padding - inset, bounds.bottom - padding - inset,
-                def, base, isOut, AndroidUtilities.density);
+                style, isOut, AndroidUtilities.density);
     }
 
 }

@@ -89,13 +89,17 @@ public class UltroPreviewFragment extends BaseFragment {
         protected void onDraw(Canvas canvas) {
             final int w = getWidth();
             final int h = getHeight();
-            // the same light or dark ground the app is in, so the bubble colours read the way they
-            // do in a real chat instead of white-on-black
-            final boolean dark = Theme.isCurrentThemeDark();
-            backgroundPaint.setShader(new LinearGradient(0, 0, w, h,
-                    dark ? new int[]{0xff14263c, 0xff35204a, 0xff0f3536}
-                         : new int[]{0xffdbe7f3, 0xffe9e3f3, 0xffd9ecec},
-                    null, Shader.TileMode.CLAMP));
+            final UltroStyles.Style style = UltroBubbles.current();
+            if (style.followTheme) {
+                // the app's own theme: its wallpaper colour and its own bubble drawables
+                backgroundPaint.setShader(null);
+                backgroundPaint.setColor(Theme.getColor(Theme.key_chat_wallpaper));
+            } else {
+                UltroBubblePainter.drawBackground(canvas, w, h, style);
+            }
+            if (!style.followTheme) {
+                backgroundPaint.setShader(null);
+            }
             canvas.drawRect(0, 0, w, h, backgroundPaint);
             backgroundPaint.setShader(null);
 
@@ -104,8 +108,8 @@ public class UltroPreviewFragment extends BaseFragment {
             labelPaint.setTextSize(AndroidUtilities.dp(13));
             labelPaint.setTextAlign(Paint.Align.CENTER);
             labelPaint.setColor(Theme.isCurrentThemeDark() ? 0xffdfe8f2 : 0xff3a4a5c);
-            final int shown = UltroBubbles.currentShape();
-            canvas.drawText(UltroShapes.name(shown) + "  #" + shown, w / 2f, AndroidUtilities.dp(18), labelPaint);
+            final int shown = UltroBubbles.currentStyle();
+            canvas.drawText(UltroStyles.name(shown) + "  #" + shown, w / 2f, AndroidUtilities.dp(18), labelPaint);
 
             int top = AndroidUtilities.dp(30);
             for (int i = 0; i < inTexts.length; i++) {
@@ -120,12 +124,21 @@ public class UltroPreviewFragment extends BaseFragment {
             final int bubbleHeight = AndroidUtilities.dp(54);
             final int left = out ? width - bubbleWidth - AndroidUtilities.dp(10) : AndroidUtilities.dp(10);
 
-            // the same painter the chat cell uses, so this is the real shape and not a copy
-            final int color = Theme.getColor(out ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
-            UltroBubblePainter.draw(canvas, left, top, left + bubbleWidth, top + bubbleHeight,
-                    UltroBubbles.current(), color, out, AndroidUtilities.density);
+            final UltroStyles.Style style = UltroBubbles.current();
+            if (style.followTheme) {
+                // the theme's own bubble, so a screenshot shows exactly what that theme does
+                final org.telegram.ui.ActionBar.MessageDrawable drawable =
+                        out ? Theme.chat_msgOutDrawable : Theme.chat_msgInDrawable;
+                if (drawable != null) {
+                    drawable.setBounds(left, top, left + bubbleWidth, top + bubbleHeight);
+                    drawable.draw(canvas);
+                }
+            } else {
+                UltroBubblePainter.draw(canvas, left, top, left + bubbleWidth, top + bubbleHeight,
+                        style, out, AndroidUtilities.density);
+            }
 
-            textPaint.setColor(Theme.getColor(out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn));
+            textPaint.setColor(UltroBubblePainter.textColor(UltroBubbles.current(), out));
             canvas.drawText(text, left + bubbleWidth - AndroidUtilities.dp(14), top + AndroidUtilities.dp(26), textPaint);
 
             timePaint.setColor(Theme.getColor(out ? Theme.key_chat_outTimeText : Theme.key_chat_inTimeText));

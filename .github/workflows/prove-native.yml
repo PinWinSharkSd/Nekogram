@@ -114,6 +114,9 @@ jobs:
                       probeAntiDelete("OFF");
                       probeAntiDelete("ON");
                   }, 8000);
+              } else if ("themes".equals(probeMode)) {
+                  final int themeIndex = getIntent() != null ? getIntent().getIntExtra("theme", 0) : 0;
+                  probeHandler.postDelayed(() -> probeApplyTheme(themeIndex), 3500);
               } else if ("gallery".equals(probeMode)) {
                   probeHandler.postDelayed(() -> probeOpenGallery(), 4000);
               } else if ("bubbles".equals(probeMode)) {
@@ -218,6 +221,27 @@ jobs:
                               + " text=" + (obj.messageOwner != null ? obj.messageOwner.message : "null"));
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "ANTIDELETE " + label + " failed", t);
+                  }
+              }
+
+              private void probeApplyTheme(int index) {
+                  try {
+                      java.util.ArrayList<org.telegram.ui.ActionBar.Theme.ThemeInfo> list =
+                              org.telegram.ui.ActionBar.Theme.themes;
+                      StringBuilder names = new StringBuilder();
+                      for (int i = 0; i < list.size(); i++) {
+                          names.append(i).append('=').append(list.get(i).name).append(" | ");
+                      }
+                      android.util.Log.i("ULTRAPROBE", "THEMES " + names);
+                      if (index >= 0 && index < list.size()) {
+                          org.telegram.ui.ActionBar.Theme.applyTheme(list.get(index));
+                          android.util.Log.i("ULTRAPROBE", "THEME applied=" + index + " " + list.get(index).name);
+                      }
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.style = 0;
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.save();
+                      probeOpenPreview();
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "theme failed", t);
                   }
               }
 
@@ -452,10 +476,21 @@ jobs:
           sleep 10
           adb exec-out screencap -p > /tmp/screen-gallery.png
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE GALLERY LAUNCH"
-          shoot 1 false notail
-          shoot 3 false imessage
-          shoot 5 false pill
-          shoot 4 false whatsapp
+          shoottheme() {
+            adb shell am force-stop com.ultro.nekogram
+            sleep 2
+            timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity \
+              --es probe themes --ei theme "$1" >/dev/null
+            sleep 10
+            adb exec-out screencap -p > "/tmp/screen-theme-$1.png"
+            adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE THEME $1 LAUNCH"
+          }
+          shoottheme 0
+          shoottheme 1
+          shoottheme 2
+          shoottheme 3
+          shoottheme 4
+          shoottheme 5
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
           sleep 3
@@ -516,8 +551,10 @@ jobs:
             /tmp/screen-icon.png
             /tmp/screen-icon2.png
             /tmp/screen-gallery.png
-            /tmp/screen-bubble-notail.png
-            /tmp/screen-bubble-imessage.png
-            /tmp/screen-bubble-pill.png
-            /tmp/screen-bubble-whatsapp.png
+            /tmp/screen-theme-0.png
+            /tmp/screen-theme-1.png
+            /tmp/screen-theme-2.png
+            /tmp/screen-theme-3.png
+            /tmp/screen-theme-4.png
+            /tmp/screen-theme-5.png
           if-no-files-found: warn

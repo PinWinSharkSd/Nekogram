@@ -9,7 +9,7 @@ import java.util.ArrayList;
 
 import tw.nekomimi.nekogram.ultro.UltroBubbles;
 import tw.nekomimi.nekogram.ultro.UltroPreviewFragment;
-import tw.nekomimi.nekogram.ultro.UltroShapes;
+import tw.nekomimi.nekogram.ultro.UltroStyles;
 import tw.nekomimi.nekogram.ultro.UltroShapesGalleryFragment;
 
 /**
@@ -27,20 +27,20 @@ public class UltroBubblesActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected String getActionBarTitle() {
-        return "شكل الرسائل";
+        return "ستايل الرسائل";
     }
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         UltroBubbles.ensureLoaded();
 
-        items.add(UItem.asHeader("الشكل الحالي"));
-        items.add(TextSettingsCellFactory.of(shapeRow, UltroShapes.name(UltroBubbles.shape)));
-        items.add(UItem.asShadow(UltroShapes.description(UltroBubbles.shape)));
+        items.add(UItem.asHeader("الستايل الحالي"));
+        items.add(TextSettingsCellFactory.of(shapeRow, UltroStyles.name(UltroBubbles.style)));
+        items.add(UItem.asShadow(UltroStyles.description(UltroBubbles.style)));
 
-        items.add(UItem.asHeader("الأشكال"));
-        items.add(UItem.asButton(galleryRow, "كل الأشكال", String.valueOf(UltroShapes.count())));
-        items.add(UItem.asShadow("كل شكل معروض بنفس كلاس الفقاعة اللي الشات بيستخدمه. اضغط على أي شكل عشان تختاره."));
+        items.add(UItem.asHeader("الستايلات"));
+        items.add(UItem.asButton(galleryRow, "كل الستايلات", String.valueOf(UltroStyles.count())));
+        items.add(UItem.asShadow("كل ستايل معروض على خلفية الشات بتاعته. اضغط على أي ستايل عشان تختاره."));
 
         items.add(UItem.asHeader("معاينة"));
         items.add(UItem.asButton(previewRow, "شوف الشكل على شات"));

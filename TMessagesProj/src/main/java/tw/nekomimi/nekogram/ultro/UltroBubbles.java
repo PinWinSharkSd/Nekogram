@@ -7,19 +7,19 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 
 /**
- * MOD BY @ULTRO_N - bubble shapes.
+ * MOD BY @ULTRO_N - the chosen message style.
  *
- * The chosen shape is an index into {@link UltroShapes}. Every shape is a path the app builds
- * itself, so an Android 9 phone and a newer one draw the same bubble. Only the classic shape falls
- * through to Telegram's own path.
+ * The style is an index into {@link UltroStyles}. It drives the bubble colours, the text colours,
+ * the shape and, in the preview and the gallery, the chat background. Every style is drawn by hand,
+ * so the same APK looks the same on Android 9 and on newer versions.
  */
 public final class UltroBubbles {
 
-    /** The shape the user picked. */
-    public static int shape = 1;
+    /** The style the user picked. */
+    public static int style = 0;
 
-    /** Set while the gallery draws one cell, so a cell can show a shape without choosing it. */
-    public static int previewShape = -1;
+    /** Set while the gallery draws one cell, so a cell can show a style without choosing it. */
+    public static int previewStyle = -1;
 
     private static boolean loaded;
 
@@ -36,9 +36,9 @@ public final class UltroBubbles {
         }
         loaded = true;
         try {
-            shape = prefs().getInt("ultroBubbleShape", 1);
-            if (shape < 0 || shape >= UltroShapes.count()) {
-                shape = 1;
+            style = prefs().getInt("ultroStyle", 0);
+            if (style < 0 || style >= UltroStyles.count()) {
+                style = 0;
             }
         } catch (Throwable ignored) {
             // Read from the drawing path: a settings failure must never break drawing.
@@ -47,23 +47,23 @@ public final class UltroBubbles {
 
     public static void save() {
         try {
-            prefs().edit().putInt("ultroBubbleShape", shape).apply();
+            prefs().edit().putInt("ultroStyle", style).apply();
         } catch (Throwable ignored) {
         }
     }
 
-    /** The shape being drawn right now: the gallery's cell shape wins while it draws. */
-    public static int currentShape() {
+    public static int currentStyle() {
         ensureLoaded();
-        return previewShape >= 0 ? previewShape : shape;
+        return previewStyle >= 0 ? previewStyle : style;
     }
 
+    /** False when the style is simply the app theme, which Telegram draws itself. */
     public static boolean hasShape() {
-        return currentShape() != 0;
+        return !current().followTheme;
     }
 
-    public static UltroShapes.Def current() {
-        return UltroShapes.get(currentShape());
+    public static UltroStyles.Style current() {
+        return UltroStyles.get(currentStyle());
     }
 
     public static void notifyChanged() {
