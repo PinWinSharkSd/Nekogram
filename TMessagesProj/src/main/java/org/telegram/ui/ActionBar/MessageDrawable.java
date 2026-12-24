@@ -27,6 +27,7 @@ import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
 
 import tw.nekomimi.nekogram.ultro.UltroBubbles;
+import tw.nekomimi.nekogram.ultro.UltroShapes;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -593,6 +594,12 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
+        if (paintToUse == null && UltroBubbles.hasShape()) {
+            // MOD BY @ULTRO_N - the shape carries its own fill, border, shadow and gradient, so it
+            // is drawn here instead of from the cached bubble bitmap.
+            drawUltroShape(canvas, bounds);
+            return;
+        }
         if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
@@ -709,11 +716,9 @@ public class MessageDrawable extends Drawable {
     private void generatePath(Path path, Rect bounds, int padding, int rad, int smallRad, int nearRad, int top, boolean drawFullBottom, boolean drawFullTop, boolean customPaint) {
         path.rewind();
         if (UltroBubbles.hasShape()) {
-            // MOD BY @ULTRO_N - bubble shape: one rounded rectangle for every message, so the
-            // corners match on every bubble and the tail is gone.
-            final float radius = UltroBubbles.radiusFor(dp(1), bounds, padding);
-            rect.set(bounds.left + padding, bounds.top + padding, bounds.right - padding, bounds.bottom - padding);
-            path.addRoundRect(rect, radius, radius, Path.Direction.CW);
+            // MOD BY @ULTRO_N - bubble shape: one path built here from the shape catalogue, so the
+            // silhouette is the same on every Android version.
+            buildUltroPath(path, bounds, padding);
             return;
         }
         int heightHalf = (bounds.height() - padding) >> 1;
@@ -917,6 +922,100 @@ public class MessageDrawable extends Drawable {
         public Path getPath() {
             return path;
         }
+    }
+
+
+    // === MOD BY @ULTRO_N - the bubble shape catalogue ===
+
+    private final Paint ultroFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ultroBorder = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ultroShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private void buildUltroPath(Path path, Rect bounds, int padding) {
+        final UltroShapes.Def def = UltroBubbles.current();
+        path.rewind();
+        final float inset = dp(def.insetDp);
+        final float left = bounds.left + padding + inset;
+        final float top = bounds.top + padding + inset;
+        final float right = bounds.right - padding - inset;
+        final float bottom = bounds.bottom - padding - inset;
+        if (right - left <= dp(6) || bottom - top <= dp(6)) {
+            rect.set(bounds.left + padding, bounds.top + padding, bounds.right - padding, bounds.bottom - padding);
+            path.addRoundRect(rect, dp(6), dp(6), Path.Direction.CW);
+            return;
+        }
+        rect.set(left, top, right, bottom);
+        final float half = Math.min(rect.width(), rect.height()) / 2f;
+        float radius = def.pill ? half : def.radiusDp * dp(1);
+        if (radius > half) {
+            radius = half;
+        }
+        path.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        if (def.tail != UltroShapes.TAIL_NONE) {
+            final float size = dp(def.tail == UltroShapes.TAIL_BIG ? 13 : 7);
+            final boolean fromBottom = def.tail != UltroShapes.TAIL_TOP;
+            final float y = fromBottom ? rect.bottom : rect.top;
+            final float direction = fromBottom ? 1 : -1;
+            if (isOut) {
+                path.moveTo(rect.right - radius * 0.5f, y - direction * dp(1));
+                path.lineTo(rect.right + size * 0.7f, y + direction * size);
+                path.lineTo(rect.right - radius, y);
+            } else {
+                path.moveTo(rect.left + radius * 0.5f, y - direction * dp(1));
+                path.lineTo(rect.left - size * 0.7f, y + direction * size);
+                path.lineTo(rect.left + radius, y);
+            }
+            path.close();
+        }
+    }
+
+    private void drawUltroShape(Canvas canvas, Rect bounds) {
+        if (bounds.width() <= 0 || bounds.height() <= 0) {
+            return;
+        }
+        final UltroShapes.Def def = UltroBubbles.current();
+        final int padding = dp(2);
+        final Path shape = path;
+        buildUltroPath(shape, bounds, padding);
+
+        final int base = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
+        int body = base;
+        if (def.darker) {
+            body = ColorUtils.blendARGB(base, 0xff000000, 0.22f);
+        } else if (def.lighter) {
+            body = ColorUtils.blendARGB(base, 0xffffffff, 0.18f);
+        }
+
+        if (def.shadow) {
+            ultroShadow.setStyle(Paint.Style.FILL);
+            ultroShadow.setShader(null);
+            ultroShadow.setColor(0x33000000);
+            canvas.save();
+            canvas.translate(0, dp(2));
+            canvas.drawPath(shape, ultroShadow);
+            canvas.restore();
+        }
+
+        ultroFill.setStyle(Paint.Style.FILL);
+        if (def.gradient != 0) {
+            final int other = def.gradient > 0
+                    ? ColorUtils.blendARGB(body, 0xffffffff, 0.22f)
+                    : ColorUtils.blendARGB(body, 0xff000000, 0.28f);
+            ultroFill.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, other, body, Shader.TileMode.CLAMP));
+        } else {
+            ultroFill.setShader(null);
+            ultroFill.setColor(def.faint ? ColorUtils.setAlphaComponent(body, 46) : body);
+        }
+        canvas.drawPath(shape, ultroFill);
+
+        if (def.borderDp > 0) {
+            ultroBorder.setStyle(Paint.Style.STROKE);
+            ultroBorder.setShader(null);
+            ultroBorder.setStrokeWidth(dp(def.borderDp));
+            ultroBorder.setColor(ColorUtils.blendARGB(body, 0xffffffff, 0.45f));
+            canvas.drawPath(shape, ultroBorder);
+        }
+        ultroFill.setShader(null);
     }
 
 }

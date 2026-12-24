@@ -114,6 +114,8 @@ jobs:
                       probeAntiDelete("OFF");
                       probeAntiDelete("ON");
                   }, 8000);
+              } else if ("gallery".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> probeOpenGallery(), 4000);
               } else if ("bubbles".equals(probeMode)) {
                   // One launch per shape: the settings are set before the preview is opened, so the
                   // frame that gets screenshotted is drawn with them from the start.
@@ -216,6 +218,17 @@ jobs:
                               + " text=" + (obj.messageOwner != null ? obj.messageOwner.message : "null"));
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "ANTIDELETE " + label + " failed", t);
+                  }
+              }
+
+              private void probeOpenGallery() {
+                  try {
+                      presentFragment((org.telegram.ui.ActionBar.BaseFragment) Class
+                              .forName("tw.nekomimi.nekogram.ultro.UltroShapesGalleryFragment")
+                              .getConstructor().newInstance());
+                      android.util.Log.i("ULTRAPROBE", "gallery opened");
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "gallery open failed", t);
                   }
               }
 
@@ -432,9 +445,17 @@ jobs:
             adb exec-out screencap -p > "/tmp/screen-bubble-$3.png"
             adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE $3 LAUNCH"
           }
-          shoot 0 false notail
-          shoot 1 false round
-          shoot 2 false square
+          adb shell am force-stop com.ultro.nekogram
+          sleep 2
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity \
+            --es probe gallery >/dev/null
+          sleep 10
+          adb exec-out screencap -p > /tmp/screen-gallery.png
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE GALLERY LAUNCH"
+          shoot 1 false notail
+          shoot 3 false imessage
+          shoot 5 false pill
+          shoot 4 false whatsapp
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
           sleep 3
@@ -494,7 +515,9 @@ jobs:
             /tmp/screen-antidelete.png
             /tmp/screen-icon.png
             /tmp/screen-icon2.png
+            /tmp/screen-gallery.png
             /tmp/screen-bubble-notail.png
-            /tmp/screen-bubble-round.png
-            /tmp/screen-bubble-square.png
+            /tmp/screen-bubble-imessage.png
+            /tmp/screen-bubble-pill.png
+            /tmp/screen-bubble-whatsapp.png
           if-no-files-found: warn
