@@ -137,7 +137,7 @@ public class UltroPreviewFragment extends BaseFragment {
             final int bubbleHeight = AndroidUtilities.dp(54);
             final int left = out ? width - bubbleWidth - AndroidUtilities.dp(10) : AndroidUtilities.dp(10);
 
-            final UltroBubblePainter.draw(canvas, left, top, left + bubbleWidth, top + bubbleHeight,
+            UltroBubblePainter.draw(canvas, left, top, left + bubbleWidth, top + bubbleHeight,
                     resolvedStyle(), out, AndroidUtilities.density);
 
             textPaint.setColor(UltroBubblePainter.textColor(resolvedStyle(), out));
