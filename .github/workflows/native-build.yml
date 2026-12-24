@@ -176,22 +176,22 @@ jobs:
         env:
           APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
         run: |
-          apk=$(find TMessagesProj_App/build/outputs/apk/release -name '*.apk' | head -1)
-          echo "apk: $apk"
-          python3 - "$apk" <<'PY'
-          import os, sys, zipfile
-          z = zipfile.ZipFile(sys.argv[1])
-          blob = b''.join(z.read(n) for n in z.namelist() if n.startswith('classes') and n.endswith('.dex'))
+          python3 - <<'PY'
+          import glob, os, sys, zipfile
           want = os.environ['APP_HASH'].encode()
           old = b'014b35b6184100b085b0d0572f9b5103'
-          print('api_hash from the repository secret is inside the APK:', want in blob)
-          print('old published hash occurrences in the APK:', blob.count(old))
-          if want not in blob:
-              print('::error::the built APK does not carry the repository API hash')
-              sys.exit(1)
-          if blob.count(old):
-              print('::error::the old published API hash is still compiled into the APK')
-              sys.exit(1)
+          for apk in sorted(glob.glob('TMessagesProj_App/build/outputs/apk/release/*.apk')):
+              z = zipfile.ZipFile(apk)
+              blob = b''.join(z.read(n) for n in z.namelist() if n.startswith('classes') and n.endswith('.dex'))
+              print(os.path.basename(apk))
+              print('  api_hash from the repository secret is inside the APK:', want in blob)
+              print('  old published hash occurrences in the APK:', blob.count(old))
+              if want not in blob:
+                  print('::error::the built APK does not carry the repository API hash')
+                  sys.exit(1)
+              if blob.count(old):
+                  print('::error::the old published API hash is still compiled into the APK')
+                  sys.exit(1)
           PY
 
       - name: Check the built APK's certificate against colorado.h
