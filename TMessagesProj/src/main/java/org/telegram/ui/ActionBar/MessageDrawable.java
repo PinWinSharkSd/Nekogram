@@ -948,7 +948,7 @@ public class MessageDrawable extends Drawable {
         shape.addRoundRect(rect, radius, radius, Path.Direction.CW);
 
         final int base = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
-        final float alpha = alpha / 255f;
+        final float bubbleAlpha = this.alpha / 255f;
 
         // a soft shadow under the bubble: the same shape, one dp lower, very light
         ultroGlassEdge.setStyle(Paint.Style.FILL);
@@ -960,8 +960,8 @@ public class MessageDrawable extends Drawable {
         canvas.restore();
 
         // the body: the bubble colour, translucent, a little denser at the bottom
-        final int top = ColorUtils.setAlphaComponent(base, (int) (255 * alpha * UltroBubbles.transparency));
-        final int bottom = ColorUtils.setAlphaComponent(base, (int) (255 * alpha * Math.min(1f, UltroBubbles.transparency + 0.10f)));
+        final int top = ColorUtils.setAlphaComponent(base, (int) (255 * bubbleAlpha * UltroBubbles.transparency));
+        final int bottom = ColorUtils.setAlphaComponent(base, (int) (255 * bubbleAlpha * Math.min(1f, UltroBubbles.transparency + 0.10f)));
         ultroGlassBody.setStyle(Paint.Style.FILL);
         ultroGlassBody.setShader(new LinearGradient(0, rect.top, 0, rect.bottom, top, bottom, Shader.TileMode.CLAMP));
         canvas.drawPath(shape, ultroGlassBody);
