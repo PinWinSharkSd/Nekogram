@@ -17623,8 +17623,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             canvas.translate(-getBoundsLeft(), 0);
         }
 
-        final boolean ultroKeptDeleted = currentMessageObject.ultroDeleted
-                || (NekoConfig.ghostAntiDelete && GhostModeUtils.isKeptDeleted(currentMessageObject.getDialogId(), currentMessageObject.getId()));
+        // MOD BY @ULTRO_N - the kept-deleted look is drawn by KeptDeletedMarker when the cell binds,
+        // so the row itself no longer asks a store while drawing.
+        final boolean ultroKeptDeleted = currentMessageObject.ultroDeleted;
         final int ultroDeletedLayer = ultroKeptDeleted
                 ? canvas.saveLayerAlpha(0, 0, getMeasuredWidth(), getMeasuredHeight(), 140)
                 : -1;

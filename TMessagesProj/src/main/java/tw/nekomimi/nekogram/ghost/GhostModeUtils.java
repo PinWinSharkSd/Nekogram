@@ -1,11 +1,6 @@
 package tw.nekomimi.nekogram.ghost;
 
-import android.text.TextUtils;
-
-import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
-import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
@@ -18,11 +13,13 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.tgnet.tl.TL_stories;
 
+
 import androidx.collection.LongSparseArray;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+
 
 import tw.nekomimi.nekogram.NekoConfig;
 
@@ -158,176 +155,7 @@ public final class GhostModeUtils {
         }
     }
 
-    /**
-     * MOD BY @ULTRO_N - keep deleted messages.
-     *
-     * A message the other side deletes arrives as an update. When the option is on, the update
-     * is not turned into a deletion: the message object stays in the chat cache and is marked
-     * here instead, so the row keeps rendering, its media stays reachable through the same
-     * object, and nothing is sent anywhere.
-     */
-    public static void keepDeletedMessages(MessagesController controller, long dialogId, ArrayList<Integer> ids) {
-        if (controller == null || ids == null || ids.isEmpty()) {
-            return;
-        }
-        final ArrayList<MessageObject> kept = new ArrayList<>();
-        // Messages that arrived as updates live in the by-id cache; messages loaded from a chat's
-        // history live only in that chat's list. Both have to be searched, otherwise an older
-        // message that the other side deletes is not found and the deletion goes through.
-        for (int i = 0; i < ids.size(); i++) {
-            MessageObject obj = controller.dialogMessagesByIds.get(ids.get(i));
-            if (obj != null && !kept.contains(obj)) {
-                kept.add(obj);
-            }
-        }
-        final ArrayList<ArrayList<MessageObject>> lists = new ArrayList<>();
-        if (dialogId != 0) {
-            ArrayList<MessageObject> list = controller.dialogMessage.get(dialogId);
-            if (list != null) {
-                lists.add(list);
-            }
-        } else {
-            for (int a = 0, n = controller.dialogMessage.size(); a < n; a++) {
-                ArrayList<MessageObject> list = controller.dialogMessage.valueAt(a);
-                if (list != null) {
-                    lists.add(list);
-                }
-            }
-        }
-        for (int a = 0; a < lists.size(); a++) {
-            ArrayList<MessageObject> list = lists.get(a);
-            for (int i = 0; i < list.size(); i++) {
-                MessageObject obj = list.get(i);
-                if (obj != null && ids.contains(obj.getId()) && !kept.contains(obj)) {
-                    kept.add(obj);
-                }
-            }
-        }
-        for (int i = 0; i < kept.size(); i++) {
-            markKept(kept.get(i));
-        }
-        // One batched write per dialog, so the marks survive a restart.
-        final HashMap<Long, ArrayList<Integer>> byDialog = new HashMap<>();
-        for (int i = 0; i < kept.size(); i++) {
-            MessageObject obj = kept.get(i);
-            final long dialog = obj.getDialogId();
-            if (dialog == 0) {
-                continue;
-            }
-            ArrayList<Integer> keptIds = byDialog.get(dialog);
-            if (keptIds == null) {
-                keptIds = new ArrayList<>();
-                byDialog.put(dialog, keptIds);
-            }
-            keptIds.add(obj.getId());
-        }
-        if (!byDialog.isEmpty()) {
-            final MessagesStorage storage = MessagesStorage.getInstance(UserConfig.selectedAccount);
-            for (HashMap.Entry<Long, ArrayList<Integer>> entry : byDialog.entrySet()) {
-                storage.markUltroDeleted(entry.getKey(), entry.getValue());
-            }
-        }
-        if (!kept.isEmpty()) {
-            log("kept " + kept.size() + " deleted message(s)");
-            AndroidUtilities.runOnUIThread(() -> {
-                NotificationCenter center = NotificationCenter.getInstance(UserConfig.selectedAccount);
-                for (int i = 0; i < kept.size(); i++) {
-                    try {
-                        center.postNotificationName(NotificationCenter.updateMessageMedia, kept.get(i).messageOwner);
-                    } catch (Throwable t) {
-                        // A listener can expect a dialog that is not loaded; the message itself is
-                        // already kept, so one failed refresh must not take the app down.
-                        FileLog.e("ultro-ghost: updateMessageMedia failed for a kept message", t);
-                    }
-                }
-            });
-        }
-    }
 
-    private static void markKept(MessageObject obj) {
-        // MOD BY @ULTRO_N - the message text is never touched: what it said stays exactly what it
-        // said, copying it gives the original text, and nothing is written in front of it.
-        // The deleted state is a flag the cell reads while drawing the row.
-        obj.ultroDeleted = true;
-        rememberKept(obj.getDialogId(), obj.getId());
-    }
-
-    // MOD BY @ULTRO_N - anti-delete: the marks are also kept in the local database, so a message
-    // that stays visible after a deletion keeps its dimmed look after the app restarts.
-    private static final Object keptDeletedLock = new Object();
-    private static final LongSparseArray<HashSet<Integer>> keptDeleted = new LongSparseArray<>();
-    private static final LongSparseArray<Boolean> keptDeletedLoading = new LongSparseArray<>();
-    private static final LongSparseArray<Boolean> keptDeletedLoaded = new LongSparseArray<>();
-
-    private static void rememberKept(long dialogId, int messageId) {
-        if (dialogId == 0 || messageId == 0) {
-            return;
-        }
-        synchronized (keptDeletedLock) {
-            HashSet<Integer> ids = keptDeleted.get(dialogId);
-            if (ids == null) {
-                ids = new HashSet<>();
-                keptDeleted.put(dialogId, ids);
-            }
-            ids.add(messageId);
-        }
-    }
-
-    /**
-     * Called from the drawing code, so it must stay cheap: one array lookup and one set lookup.
-     * The database is read once per dialog, on the first draw that needs it, and never per message.
-     */
-    public static boolean isKeptDeleted(long dialogId, int messageId) {
-        if (dialogId == 0 || messageId == 0) {
-            return false;
-        }
-        synchronized (keptDeletedLock) {
-            HashSet<Integer> ids = keptDeleted.get(dialogId);
-            if (ids != null && ids.contains(messageId)) {
-                return true;
-            }
-            if (keptDeletedLoaded.get(dialogId) != null) {
-                return false;
-            }
-        }
-        loadKeptDeleted(dialogId);
-        return false;
-    }
-
-    private static void loadKeptDeleted(long dialogId) {
-        synchronized (keptDeletedLock) {
-            if (keptDeletedLoading.get(dialogId) != null) {
-                return;
-            }
-            keptDeletedLoading.put(dialogId, Boolean.TRUE);
-        }
-        try {
-            MessagesStorage.getInstance(UserConfig.selectedAccount).loadUltroDeleted(dialogId, ids -> {
-                synchronized (keptDeletedLock) {
-                    // A deletion can land while the read is in flight, so merge instead of
-                    // replacing what is already known about this chat.
-                    HashSet<Integer> known = keptDeleted.get(dialogId);
-                    if (known == null) {
-                        keptDeleted.put(dialogId, ids);
-                    } else {
-                        known.addAll(ids);
-                    }
-                    keptDeletedLoaded.put(dialogId, Boolean.TRUE);
-                    keptDeletedLoading.remove(dialogId);
-                }
-                if (!ids.isEmpty()) {
-                    // Redraw the open chat once, so the marks appear without scrolling.
-                    NotificationCenter.getInstance(UserConfig.selectedAccount)
-                            .postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
-                }
-            });
-        } catch (Throwable t) {
-            FileLog.e(t);
-            synchronized (keptDeletedLock) {
-                keptDeletedLoading.remove(dialogId);
-            }
-        }
-    }
 
     private static void log(String what) {
         if (BuildVars.LOGS_ENABLED) {

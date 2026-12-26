@@ -143,7 +143,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import tw.nekomimi.nekogram.NekoConfig;
-import tw.nekomimi.nekogram.ghost.GhostModeUtils;
+import tw.nekomimi.nekogram.ghost.KeptDeletedStore;
 import me.vkryl.core.BitwiseUtils;
 
 public class MessagesController extends BaseController implements NotificationCenter.NotificationCenterDelegate {
@@ -17052,13 +17052,16 @@ public class MessagesController extends BaseController implements NotificationCe
                 dialogs_read_outbox_max.put(dialogId, Math.max(value, update.max_id));
             } else if (baseUpdate instanceof TL_update.TL_updateDeleteMessages) {
                 TL_update.TL_updateDeleteMessages update = (TL_update.TL_updateDeleteMessages) baseUpdate;
+                // MOD BY @ULTRO_N - with anti-delete on, the ids never enter Telegram's deletion
+                // pipeline: nothing is removed from the local database, no dialog is recalculated
+                // and no message object is touched. The row simply stays where it is, and the ids
+                // are remembered per chat so the cell can mark them.
                 if (NekoConfig.ghostAntiDelete) {
-                    // MOD BY @ULTRO_N - keep the messages instead of deleting them.
-                    GhostModeUtils.keepDeletedMessages(this, 0, update.messages);
-                } else if (deletedMessages == null) {
-                    deletedMessages = new LongSparseArray<>();
-                }
-                if (!NekoConfig.ghostAntiDelete) {
+                    KeptDeletedStore.markUnresolved(update.messages);
+                } else {
+                    if (deletedMessages == null) {
+                        deletedMessages = new LongSparseArray<>();
+                    }
                     ArrayList<Integer> arrayList = deletedMessages.get(0);
                     if (arrayList == null) {
                         arrayList = new ArrayList<>();
@@ -17587,14 +17590,15 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d(baseUpdate + " channelId = " + update.channel_id);
                 }
-                if (deletedMessages == null) {
-                    deletedMessages = new LongSparseArray<>();
-                }
-                long dialogId = -update.channel_id;
+                // MOD BY @ULTRO_N - see the note above: anti-delete only skips the pipeline and
+                // remembers the ids for this channel.
                 if (NekoConfig.ghostAntiDelete) {
-                    // MOD BY @ULTRO_N - keep the messages instead of deleting them.
-                    GhostModeUtils.keepDeletedMessages(this, dialogId, update.messages);
+                    KeptDeletedStore.mark(-update.channel_id, update.messages);
                 } else {
+                    if (deletedMessages == null) {
+                        deletedMessages = new LongSparseArray<>();
+                    }
+                    long dialogId = -update.channel_id;
                     ArrayList<Integer> arrayList = deletedMessages.get(dialogId);
                     if (arrayList == null) {
                         arrayList = new ArrayList<>();
