@@ -123,6 +123,10 @@ jobs:
                   probeHandler.postDelayed(() -> probePersist1(), 6000);
               } else if ("persist2".equals(probeMode)) {
                   probeHandler.postDelayed(() -> probePersist2(), 6000);
+              } else if ("fixes148".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> probeFixes148(), 5000);
+              } else if ("themepicker".equals(probeMode)) {
+                  probeHandler.postDelayed(() -> probeThemePicker(), 5000);
               } else if ("wordreply".equals(probeMode)) {
                   probeHandler.postDelayed(() -> probeWordReply(), 6000);
               } else if ("bubbles".equals(probeMode)) {
@@ -290,6 +294,59 @@ jobs:
                               + tw.nekomimi.nekogram.ghost.KeptDeletedStore.isKept(dialogId, PROBE_PERSIST_ID));
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "PERSIST2 failed", t);
+                  }
+              }
+
+              // 13.4.8: the kept-deleted dim comes from the flag the marker sets, style 0 hands the
+              // message back to Telegram, and the theme picker opens.
+              private void probeFixes148() {
+                  try {
+                      final long dialogId = -1234567890L;
+                      final int id = 987650001;
+                      tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(true);
+                      java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+                      ids.add(id);
+                      tw.nekomimi.nekogram.ghost.KeptDeletedStore.mark(dialogId, ids);
+                      org.telegram.messenger.MessageObject obj =
+                              probeMessage(dialogId, id, "probe dim");
+                      tw.nekomimi.nekogram.ghost.KeptDeletedMarker.apply((android.view.View) null, obj);
+                      android.util.Log.i("ULTRAPROBE", "DIM ultroDeleted=" + obj.ultroDeleted
+                              + " telegramDeleted=" + obj.deleted
+                              + " textIntact=" + "probe dim".equals(obj.messageOwner.message));
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.style = 0;
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.save();
+                      android.util.Log.i("ULTRAPROBE", "STYLE0 index=0 name="
+                              + tw.nekomimi.nekogram.ultro.UltroStyles.name(0)
+                              + " hasShape=" + tw.nekomimi.nekogram.ultro.UltroBubbles.hasShape()
+                              + " followTheme=" + tw.nekomimi.nekogram.ultro.UltroBubbles.current().followTheme);
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.style = 1;
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.save();
+                      android.util.Log.i("ULTRAPROBE", "STYLE1 index=1 name="
+                              + tw.nekomimi.nekogram.ultro.UltroStyles.name(1)
+                              + " hasShape=" + tw.nekomimi.nekogram.ultro.UltroBubbles.hasShape());
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.style = 0;
+                      tw.nekomimi.nekogram.ultro.UltroBubbles.save();
+                      android.util.Log.i("ULTRAPROBE", "STYLE back to 0 hasShape="
+                              + tw.nekomimi.nekogram.ultro.UltroBubbles.hasShape());
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "FIXES148 failed", t);
+                  }
+                  try {
+                      presentFragment((org.telegram.ui.ActionBar.BaseFragment) Class
+                              .forName("tw.nekomimi.nekogram.settings.UltroBubblesActivity")
+                              .getConstructor().newInstance());
+                      android.util.Log.i("ULTRAPROBE", "styles screen opened");
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "styles screen failed", t);
+                  }
+              }
+
+              private void probeThemePicker() {
+                  try {
+                      presentFragment(new org.telegram.ui.ThemeActivity(org.telegram.ui.ThemeActivity.THEME_TYPE_BASIC));
+                      android.util.Log.i("ULTRAPROBE", "theme picker opened");
+                  } catch (Throwable t) {
+                      android.util.Log.e("ULTRAPROBE", "theme picker failed", t);
                   }
               }
 
@@ -615,6 +672,21 @@ jobs:
           adb exec-out screencap -p > /tmp/screen-wordreply.png
           adb logcat -d | grep ULTRAPROBE | grep WORDREPLY | tail -20
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE WORDREPLY LAUNCH"
+          echo "=== 13.4.8: dim flag, style 0, theme picker ==="
+          adb shell am force-stop com.ultro.nekogram
+          sleep 2
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity --es probe fixes148 >/dev/null
+          sleep 13
+          adb exec-out screencap -p > /tmp/screen-styles148.png
+          adb logcat -d | grep ULTRAPROBE | grep -E "DIM |STYLE" | tail -8
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE FIXES148 LAUNCH"
+          adb shell am force-stop com.ultro.nekogram
+          sleep 2
+          timeout 40 adb shell am start -n com.ultro.nekogram/org.telegram.ui.LaunchActivity --es probe themepicker >/dev/null
+          sleep 13
+          adb exec-out screencap -p > /tmp/screen-themepicker.png
+          adb logcat -d | grep ULTRAPROBE | grep -E "theme picker" | tail -3
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE THEMEPICKER LAUNCH"
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
           sleep 3
@@ -678,4 +750,6 @@ jobs:
             /tmp/screen-persist1.png
             /tmp/screen-persist2.png
             /tmp/screen-wordreply.png
+            /tmp/screen-styles148.png
+            /tmp/screen-themepicker.png
           if-no-files-found: warn

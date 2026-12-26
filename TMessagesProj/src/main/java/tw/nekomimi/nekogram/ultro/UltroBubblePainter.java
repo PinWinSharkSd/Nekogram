@@ -16,6 +16,9 @@ import androidx.core.graphics.ColorUtils;
  * The chat cell, the gallery and the preview all call this, so what the gallery shows is what a
  * message looks like. Everything is plain canvas drawing with no platform effect, so Android 9 and
  * a newer version produce the same pixels.
+ *
+ * The silhouette comes from the style's own geometry: four independent corner radii, an optional
+ * tail with its own length, and an inset that shrinks the bubble inside the space it is given.
  */
 public final class UltroBubblePainter {
 
@@ -24,6 +27,7 @@ public final class UltroBubblePainter {
     private static final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF rect = new RectF();
     private static final Path path = new Path();
+    private static final float[] radii = new float[8];
 
     private UltroBubblePainter() {
     }
@@ -39,23 +43,65 @@ public final class UltroBubblePainter {
         }
         rect.set(left, top, right, bottom);
         final float half = Math.min(rect.width(), rect.height()) / 2f;
-        float radius = style.pill ? half : style.radiusDp * density;
-        if (radius > half) {
-            radius = half;
+
+        final float main = style.pill ? half : style.radiusDp * density;
+        final float second = style.pill ? half : (style.radius2Dp > 0 ? style.radius2Dp * density : main);
+
+        float tl = main, tr = main, bl = main, br = main;
+        switch (style.cornerMode) {
+            case UltroStyles.CORNERS_TAIL_SMALL:
+                if (isOut) {
+                    br = second;
+                } else {
+                    bl = second;
+                }
+                break;
+            case UltroStyles.CORNERS_BOTTOM_SMALL:
+                bl = second;
+                br = second;
+                break;
+            case UltroStyles.CORNERS_TOP_SMALL:
+                tl = second;
+                tr = second;
+                break;
+            case UltroStyles.CORNERS_OPPOSITE_SMALL:
+                if (isOut) {
+                    tl = second;
+                } else {
+                    tr = second;
+                }
+                break;
+            default:
+                break;
         }
-        out.addRoundRect(rect, radius, radius, Path.Direction.CW);
-        if (style.tail == UltroStyles.TAIL_NONE) {
+
+        tl = Math.min(tl, half);
+        tr = Math.min(tr, half);
+        bl = Math.min(bl, half);
+        br = Math.min(br, half);
+
+        radii[0] = tl;
+        radii[1] = tl;
+        radii[2] = tr;
+        radii[3] = tr;
+        radii[4] = br;
+        radii[5] = br;
+        radii[6] = bl;
+        radii[7] = bl;
+        out.addRoundRect(rect, radii, Path.Direction.CW);
+
+        if (style.tail == UltroStyles.TAIL_NONE || style.tailSizeDp <= 0) {
             return;
         }
-        final float size = 7 * density;
+        final float size = style.tailSizeDp * density;
         if (isOut) {
-            out.moveTo(rect.right - radius * 0.5f, rect.bottom - density);
-            out.lineTo(rect.right + size * 0.7f, rect.bottom + size);
-            out.lineTo(rect.right - radius, rect.bottom);
+            out.moveTo(rect.right - Math.max(tl * 0.5f, 2 * density), rect.bottom - density);
+            out.lineTo(rect.right + size * 0.8f, rect.bottom + size);
+            out.lineTo(rect.right - Math.max(br, 2 * density), rect.bottom);
         } else {
-            out.moveTo(rect.left + radius * 0.5f, rect.bottom - density);
-            out.lineTo(rect.left - size * 0.7f, rect.bottom + size);
-            out.lineTo(rect.left + radius, rect.bottom);
+            out.moveTo(rect.left + Math.max(tr * 0.5f, 2 * density), rect.bottom - density);
+            out.lineTo(rect.left - size * 0.8f, rect.bottom + size);
+            out.lineTo(rect.left + Math.max(bl, 2 * density), rect.bottom);
         }
         out.close();
     }

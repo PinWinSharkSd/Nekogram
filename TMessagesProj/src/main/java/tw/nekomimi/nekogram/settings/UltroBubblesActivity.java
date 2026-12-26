@@ -4,25 +4,29 @@ import android.view.View;
 
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.ThemeActivity;
 
 import java.util.ArrayList;
 
 import tw.nekomimi.nekogram.ultro.UltroBubbles;
 import tw.nekomimi.nekogram.ultro.UltroPreviewFragment;
-import tw.nekomimi.nekogram.ultro.UltroStyles;
 import tw.nekomimi.nekogram.ultro.UltroShapesGalleryFragment;
+import tw.nekomimi.nekogram.ultro.UltroStyles;
 
 /**
- * MOD BY @ULTRO_N - the bubble shape.
+ * MOD BY @ULTRO_N - the bubble style.
  *
- * One row opens the gallery with every shape as a live preview, one row opens a full chat preview
- * of the shape that is picked. The shapes are drawn by the app, so the same APK looks the same on
- * Android 9 and on newer versions.
+ * The first row is the way back: "الأصلي" hands the message back to Telegram and the theme the user
+ * picked, with every built-in theme untouched. The second block opens Telegram's own theme screen,
+ * so the themes are still where they always were. Below that, the gallery with every style as a
+ * live preview, and a full chat preview of the style that is picked.
  */
 public class UltroBubblesActivity extends BaseNekoSettingsActivity {
 
-    private final int shapeRow = rowId++;
+    private final int currentRow = rowId++;
+    private final int originalRow = rowId++;
     private final int galleryRow = rowId++;
+    private final int themesRow = rowId++;
     private final int previewRow = rowId++;
 
     @Override
@@ -33,14 +37,22 @@ public class UltroBubblesActivity extends BaseNekoSettingsActivity {
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         UltroBubbles.ensureLoaded();
+        final boolean isOriginal = UltroBubbles.style == 0;
 
         items.add(UItem.asHeader("الستايل الحالي"));
-        items.add(TextSettingsCellFactory.of(shapeRow, UltroStyles.name(UltroBubbles.style)));
+        items.add(TextSettingsCellFactory.of(currentRow, UltroStyles.name(UltroBubbles.style), isOriginal ? "الأصلي" : "مخصص"));
         items.add(UItem.asShadow(UltroStyles.description(UltroBubbles.style)));
+
+        items.add(UItem.asButton(originalRow, "الرجوع للأصلي", isOriginal ? "مختار" : "اضغط للرجوع"));
+        items.add(UItem.asShadow("الأصلي يعني تليجرام يرسم الرسايل بنفسه: الفقاعات و الخلفية و الألوان من الثيم المختار في التطبيق، زي قبل أي ستايل."));
 
         items.add(UItem.asHeader("الستايلات"));
         items.add(UItem.asButton(galleryRow, "كل الستايلات", String.valueOf(UltroStyles.count())));
-        items.add(UItem.asShadow("كل ستايل معروض على خلفية الشات بتاعته. اضغط على أي ستايل عشان تختاره."));
+        items.add(UItem.asShadow("كل ستايل معروض على خلفية الشات بتاعته، و الفرق بينهم في شكل الفقاعة نفسها: الزوايا، الذيل، الفراغ، الحد و الظل — مش اللون بس. اضغط على أي ستايل عشان تختاره، و أول خانة هي الأصلي."));
+
+        items.add(UItem.asHeader("ثيمات تليجرام"));
+        items.add(TextSettingsCellFactory.of(themesRow, "ثيمات التطبيق", "زي الأصل"));
+        items.add(UItem.asShadow("شاشة الثيمات الأصلية بكل الثيمات المدمجة. الستايل بيغيّر شكل الفقاعة بس، و الثيم بيفضل يحكم الألوان و الخلفية."));
 
         items.add(UItem.asHeader("معاينة"));
         items.add(UItem.asButton(previewRow, "شوف الشكل على شات"));
@@ -49,11 +61,22 @@ public class UltroBubblesActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected void onItemClick(UItem item, View view, int position, float x, float y) {
-        if (item.id == galleryRow) {
+        if (item.id == originalRow) {
+            selectOriginal();
+        } else if (item.id == galleryRow) {
             presentFragment(new UltroShapesGalleryFragment());
+        } else if (item.id == themesRow) {
+            presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
         } else if (item.id == previewRow) {
             presentFragment(new UltroPreviewFragment());
         }
+    }
+
+    private void selectOriginal() {
+        UltroBubbles.style = 0;
+        UltroBubbles.save();
+        UltroBubbles.notifyChanged();
+        refresh();
     }
 
     private void refresh() {
