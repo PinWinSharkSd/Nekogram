@@ -52,6 +52,7 @@ import android.graphics.Region;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.text.LineBreaker;
@@ -2377,13 +2378,53 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     // msgOutMediaSelected, each one colour (outBubbleDrawable).
     private MessageDrawable[] widgetBubbles;
 
+    // Bubbles for a theme that has none (a preview theme without bubble drawables, a broken .attheme,
+    // a theme applied before its chat resources exist), so drawing a bubble can never crash.
+    private MessageDrawable[] fallbackBubbles;
+    private Drawable missingThemeDrawable;
+
+    /**
+     * The bubble drawable for `key`, never null. A theme can be previewed or loaded before its bubble
+     * drawables exist, and `getThemedDrawable` then returns null; drawing that bubble used to throw
+     * NullPointerException in drawBackgroundInternal (getShadowDrawable on a null drawable).
+     */
+    private MessageDrawable themedBubble(String key) {
+        final Drawable themed = getThemedDrawable(key);
+        if (themed instanceof MessageDrawable) {
+            return (MessageDrawable) themed;
+        }
+        final boolean out = Theme.key_drawable_msgOut.equals(key) || Theme.key_drawable_msgOutSelected.equals(key)
+            || Theme.key_drawable_msgOutMedia.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key);
+        final boolean media = Theme.key_drawable_msgOutMedia.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key)
+            || Theme.key_drawable_msgInMedia.equals(key) || Theme.key_drawable_msgInMediaSelected.equals(key);
+        final boolean selected = Theme.key_drawable_msgOutSelected.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key)
+            || Theme.key_drawable_msgInSelected.equals(key) || Theme.key_drawable_msgInMediaSelected.equals(key);
+        if (fallbackBubbles == null) {
+            fallbackBubbles = new MessageDrawable[8];
+        }
+        final int index = (out ? 4 : 0) + (media ? 2 : 0) + (selected ? 1 : 0);
+        MessageDrawable drawable = fallbackBubbles[index];
+        if (drawable == null) {
+            drawable = new MessageDrawable(media ? MessageDrawable.TYPE_MEDIA : MessageDrawable.TYPE_TEXT, out, selected, resourcesProvider);
+            final int colorKey;
+            if (out) {
+                colorKey = selected ? Theme.key_chat_outBubbleSelected : Theme.key_chat_outBubble;
+            } else {
+                colorKey = selected ? Theme.key_chat_inBubbleSelected : Theme.key_chat_inBubble;
+            }
+            drawable.overrideColor = Theme.getColor(colorKey, resourcesProvider);
+            fallbackBubbles[index] = drawable;
+        }
+        return drawable;
+    }
+
     /**
      * The outgoing bubble drawable for `key` (msgOut, msgOutSelected, msgOutMedia, msgOutMediaSelected). A widget's
      * bubble in a theme with gradient bubbles is one colour over its whole size, the widget's `bg_color`
      * (docs/sdk-v1.md §5.1): a widget's own background meets it with no edge.
      */
     private MessageDrawable outBubbleDrawable(String key) {
-        final MessageDrawable themed = (MessageDrawable) getThemedDrawable(key);
+        final MessageDrawable themed = themedBubble(key);
         if (currentMessageObject == null || !currentMessageObject.isOutOwner() || !isWidgetMessage()) return themed;
         final boolean selected = Theme.key_drawable_msgOutSelected.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key);
         final boolean media = Theme.key_drawable_msgOutMedia.equals(key) || Theme.key_drawable_msgOutMediaSelected.equals(key);
@@ -18087,12 +18128,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             setDrawableBoundsInner(currentBackgroundShadowDrawable, backgroundLeft, backgroundDrawableTop, backgroundDrawableRight, backgroundHeight);
         } else {
             if (transitionParams.changePinnedBottomProgress >= 1 && !mediaBackground && !drawPinnedBottom && !forceMediaByGroup) {
-                currentBackgroundDrawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgIn);
-                currentBackgroundSelectedDrawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgInSelected);
+                currentBackgroundDrawable = themedBubble(Theme.key_drawable_msgIn);
+                currentBackgroundSelectedDrawable = themedBubble(Theme.key_drawable_msgInSelected);
                 transitionParams.drawPinnedBottomBackground = false;
             } else {
-                currentBackgroundDrawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgInMedia);
-                currentBackgroundSelectedDrawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgInMediaSelected);
+                currentBackgroundDrawable = themedBubble(Theme.key_drawable_msgInMedia);
+                currentBackgroundSelectedDrawable = themedBubble(Theme.key_drawable_msgInMediaSelected);
                 transitionParams.drawPinnedBottomBackground = true;
             }
             setBackgroundTopY(true);
@@ -18328,9 +18369,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     } else {
                         MessageDrawable drawable;
                         if (transitionParams.drawPinnedBottomBackground) {
-                            drawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgIn);
+                            drawable = themedBubble(Theme.key_drawable_msgIn);
                         } else {
-                            drawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgInMedia);
+                            drawable = themedBubble(Theme.key_drawable_msgInMedia);
                         }
                         float alpha = !mediaBackground && !pinnedBottom ? transitionParams.changePinnedBottomProgress : (1f - transitionParams.changePinnedBottomProgress);
                         drawable.setAlpha((int) (255 * alpha));
@@ -19474,9 +19515,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         } else {
             if (!mediaBackground && !pinnedBottom) {
-                currentBackgroundDrawable = (MessageDrawable) getThemedDrawable(selected ? Theme.key_drawable_msgInSelected : Theme.key_drawable_msgIn);
+                currentBackgroundDrawable = themedBubble(selected ? Theme.key_drawable_msgInSelected : Theme.key_drawable_msgIn);
             } else {
-                currentBackgroundDrawable = (MessageDrawable) getThemedDrawable(selected ? Theme.key_drawable_msgInMediaSelected : Theme.key_drawable_msgInMedia);
+                currentBackgroundDrawable = themedBubble(selected ? Theme.key_drawable_msgInMediaSelected : Theme.key_drawable_msgInMedia);
             }
         }
 
@@ -20748,9 +20789,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
             } else {
                 if (!mediaBackground && !drawPinnedBottom && !forceMediaByGroup) {
-                    currentBackgroundDrawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgIn);
+                    currentBackgroundDrawable = themedBubble(Theme.key_drawable_msgIn);
                 } else {
-                    currentBackgroundDrawable = (MessageDrawable) getThemedDrawable(Theme.key_drawable_msgInMedia);
+                    currentBackgroundDrawable = themedBubble(Theme.key_drawable_msgInMedia);
                 }
             }
         }
@@ -24286,7 +24327,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     Drawable getThemedDrawable(String key) {
         Drawable drawable = resourcesProvider != null ? resourcesProvider.getDrawable(key) : null;
-        return drawable != null ? drawable : Theme.getThemeDrawable(key);
+        if (drawable == null) {
+            drawable = Theme.getThemeDrawable(key);
+        }
+        if (drawable == null) {
+            // A theme can lack a drawable: a preview theme without bubble drawables, a broken .attheme.
+            // Return something drawable rather than null so no caller dereferences null.
+            if (missingThemeDrawable == null) {
+                missingThemeDrawable = new ColorDrawable(0);
+            }
+            drawable = missingThemeDrawable;
+        }
+        return drawable;
     }
 
     public Paint getThemedPaint(String paintKey) {

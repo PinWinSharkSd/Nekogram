@@ -9826,12 +9826,69 @@ public class Theme {
     }
 
     public static Drawable getThemeDrawable(String drawableKey) {
-        return defaultChatDrawables.get(drawableKey);
+        Drawable drawable = defaultChatDrawables.get(drawableKey);
+        return drawable != null ? drawable : fallbackChatDrawable(drawableKey);
     }
 
     public static Drawable getThemeDrawable(String key, Theme.ResourcesProvider resourcesProvider) {
         Drawable drawable = resourcesProvider != null ? resourcesProvider.getDrawable(key) : null;
-        return drawable != null ? drawable : defaultChatDrawables.get(key);
+        if (drawable == null) {
+            drawable = defaultChatDrawables.get(key);
+        }
+        return drawable != null ? drawable : fallbackChatDrawable(key);
+    }
+
+    /** A theme that lacks a drawable draws nothing for it instead of crashing on the null. */
+    private static Drawable missingChatDrawable;
+
+    private static Drawable fallbackChatDrawable(String key) {
+        final MessageDrawable bubble = fallbackChatBubble(key);
+        if (bubble != null) {
+            return bubble;
+        }
+        if (key == null) {
+            return null;
+        }
+        if (missingChatDrawable == null) {
+            missingChatDrawable = new ColorDrawable(0);
+        }
+        return missingChatDrawable;
+    }
+
+    // Bubble drawables for a theme that has none: a preview theme before its chat resources exist (a fresh
+    // install with no account), or a broken .attheme. Returning null here crashed drawing with a
+    // NullPointerException; these stand in with the theme's own bubble colour instead.
+    private static final MessageDrawable[] fallbackChatBubbles = new MessageDrawable[8];
+
+    private static MessageDrawable fallbackChatBubble(String key) {
+        if (key == null) {
+            return null;
+        }
+        final boolean out = key_drawable_msgOut.equals(key) || key_drawable_msgOutSelected.equals(key)
+            || key_drawable_msgOutMedia.equals(key) || key_drawable_msgOutMediaSelected.equals(key);
+        final boolean media = key_drawable_msgOutMedia.equals(key) || key_drawable_msgOutMediaSelected.equals(key)
+            || key_drawable_msgInMedia.equals(key) || key_drawable_msgInMediaSelected.equals(key);
+        final boolean selected = key_drawable_msgOutSelected.equals(key) || key_drawable_msgOutMediaSelected.equals(key)
+            || key_drawable_msgInSelected.equals(key) || key_drawable_msgInMediaSelected.equals(key);
+        if (!out && !media && !selected
+            && !key_drawable_msgIn.equals(key) && !key_drawable_msgInSelected.equals(key)
+            && !key_drawable_msgInMedia.equals(key) && !key_drawable_msgInMediaSelected.equals(key)) {
+            return null;
+        }
+        final int index = (out ? 4 : 0) + (media ? 2 : 0) + (selected ? 1 : 0);
+        MessageDrawable drawable = fallbackChatBubbles[index];
+        if (drawable == null) {
+            drawable = new MessageDrawable(media ? MessageDrawable.TYPE_MEDIA : MessageDrawable.TYPE_TEXT, out, selected, null);
+            final int colorKey;
+            if (out) {
+                colorKey = selected ? key_chat_outBubbleSelected : key_chat_outBubble;
+            } else {
+                colorKey = selected ? key_chat_inBubbleSelected : key_chat_inBubble;
+            }
+            drawable.overrideColor = getColor(colorKey);
+            fallbackChatBubbles[index] = drawable;
+        }
+        return drawable;
     }
 
     public static int getThemeDrawableColorKey(String drawableKey) {
@@ -9846,7 +9903,15 @@ public class Theme {
         if (Objects.equals(paintKey, Theme.key_paint_divider)) {
             return dividerPaint;
         }
-        return defaultChatPaints.get(paintKey);
+        final Paint paint = defaultChatPaints.get(paintKey);
+        if (paint != null) {
+            return paint;
+        }
+        // Same case as a missing drawable: a theme that has no such paint draws nothing instead of
+        // handing a null Paint to the canvas. A fresh instance, so a caller's colour never leaks.
+        final Paint missing = new Paint(Paint.ANTI_ALIAS_FLAG);
+        missing.setColor(0);
+        return missing;
     }
 
     public static int getThemePaintColorKey(String paintKey) {

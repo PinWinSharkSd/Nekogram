@@ -71,15 +71,8 @@ public class UltroBubblesActivity extends BaseNekoSettingsActivity {
             // with no account). THEME_TYPE_THEMES_BROWSER is the theme list itself, and it is the
             // one Telegram opens from the themes preview, so that is what this row opens now.
             try {
-                // Telegram's theme screens draw chat previews out of the signed-in account. With no
-                // account there is nothing to draw, and the preview cell throws inside its own
-                // onDraw, where no try/catch can reach it. So the screen is only opened when there
-                // is an account, and the app can never be taken down from this row.
-                if (!org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).isClientActivated()) {
-                    android.widget.Toast.makeText(getParentActivity(),
-                            "ثيمات تليجرام تحتاج حساب مسجّل الدخول", android.widget.Toast.LENGTH_SHORT).show();
-                    return;
-                }
+                // The account check that used to sit here is gone: the theme screens no longer need a
+                // signed-in account to draw, so the row opens them like any other screen.
                 presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER));
             } catch (Throwable t) {
                 org.telegram.messenger.FileLog.e("ultro: theme browser failed to open", t);
