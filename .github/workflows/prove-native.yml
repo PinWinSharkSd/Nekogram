@@ -250,63 +250,44 @@ jobs:
               private static final int PROBE_PERSIST_ID = 987654321;
               private static final long PROBE_PERSIST_DIALOG = 777L;
 
-              // Anti-delete, first half: a delete update arrives with the switch on, the message is
-              // kept and the mark is written to the local database.
+              // Anti-delete, first half: a channel delete update arrives with the switch on. The ids
+              // must never enter the deletion pipeline, the message object must stay untouched, and
+              // the chat's kept set must remember the id.
               private void probePersist1() {
                   try {
                       tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(true);
                       org.telegram.messenger.MessagesController controller =
                               org.telegram.messenger.MessagesController.getInstance(org.telegram.messenger.UserConfig.selectedAccount);
+                      final long dialogId = -1234567890L; // a channel dialog id is -channel_id
                       org.telegram.messenger.MessageObject obj =
                               probeMessage(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID, "probe persistence");
-                      java.util.ArrayList<org.telegram.messenger.MessageObject> list = controller.dialogMessage.get(PROBE_PERSIST_DIALOG);
-                      if (list == null) {
-                          list = new java.util.ArrayList<>();
-                          controller.dialogMessage.put(PROBE_PERSIST_DIALOG, list);
-                      }
-                      list.add(obj);
                       controller.dialogMessagesByIds.put(PROBE_PERSIST_ID, obj);
                       java.util.ArrayList<org.telegram.tgnet.TLRPC.Update> arr = new java.util.ArrayList<>();
-                      org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages upd =
-                              new org.telegram.tgnet.tl.TL_update.TL_updateDeleteMessages();
+                      org.telegram.tgnet.tl.TL_update.TL_updateDeleteChannelMessages upd =
+                              new org.telegram.tgnet.tl.TL_update.TL_updateDeleteChannelMessages();
+                      upd.channel_id = 1234567890L;
                       upd.messages.add(PROBE_PERSIST_ID);
                       upd.pts = 1;
                       upd.pts_count = 1;
                       arr.add(upd);
                       controller.processUpdateArray(arr, null, null, false, 0);
-                      android.util.Log.i("ULTRAPROBE", "PERSIST1 kept=" + obj.ultroDeleted
-                              + " legacyDeleted=" + obj.deleted
+                      android.util.Log.i("ULTRAPROBE", "PERSIST1 keptInStore="
+                              + tw.nekomimi.nekogram.ghost.KeptDeletedStore.isKept(dialogId, PROBE_PERSIST_ID)
+                              + " untouched=" + (!obj.ultroDeleted && !obj.deleted)
+                              + " stillCached=" + (controller.dialogMessagesByIds.get(PROBE_PERSIST_ID) == obj)
                               + " textIntact=" + "probe persistence".equals(obj.messageOwner.message));
-                      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
-                          try {
-                              org.telegram.messenger.MessagesStorage.getInstance(org.telegram.messenger.UserConfig.selectedAccount)
-                                      .loadUltroDeleted(PROBE_PERSIST_DIALOG, ids ->
-                                              android.util.Log.i("ULTRAPROBE", "PERSIST1 writtenToDb="
-                                                      + ids.contains(PROBE_PERSIST_ID) + " rows=" + ids.size()));
-                          } catch (Throwable t) {
-                              android.util.Log.e("ULTRAPROBE", "PERSIST1 db read failed", t);
-                          }
-                      }, 3000);
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "PERSIST1 failed", t);
                   }
               }
 
-              // Anti-delete, second half, in a new process: the mark must still be there.
+              // Anti-delete, second half, in a new process: the kept set must still hold the id.
               private void probePersist2() {
                   try {
                       tw.nekomimi.nekogram.NekoConfig.setGhostAntiDelete(true);
-                      org.telegram.messenger.MessagesStorage.getInstance(org.telegram.messenger.UserConfig.selectedAccount)
-                              .loadUltroDeleted(PROBE_PERSIST_DIALOG, ids ->
-                                      android.util.Log.i("ULTRAPROBE", "PERSIST2 afterRestart dbHasMark="
-                                              + ids.contains(PROBE_PERSIST_ID) + " rows=" + ids.size()));
-                      final boolean first = tw.nekomimi.nekogram.ghost.GhostModeUtils
-                              .isKeptDeleted(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID);
-                      android.util.Log.i("ULTRAPROBE", "PERSIST2 cacheFirstCall=" + first);
-                      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> android.util.Log.i("ULTRAPROBE", "PERSIST2 cacheAfterLoad="
-                              + tw.nekomimi.nekogram.ghost.GhostModeUtils.isKeptDeleted(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID)), 2500);
-                      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> android.util.Log.i("ULTRAPROBE", "PERSIST2 cacheSettled="
-                              + tw.nekomimi.nekogram.ghost.GhostModeUtils.isKeptDeleted(PROBE_PERSIST_DIALOG, PROBE_PERSIST_ID)), 5000);
+                      final long dialogId = -1234567890L;
+                      android.util.Log.i("ULTRAPROBE", "PERSIST2 afterRestart keptInStore="
+                              + tw.nekomimi.nekogram.ghost.KeptDeletedStore.isKept(dialogId, PROBE_PERSIST_ID));
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "PERSIST2 failed", t);
                   }
