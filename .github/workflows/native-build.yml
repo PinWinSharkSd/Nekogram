@@ -254,6 +254,17 @@ jobs:
               print('   manifest sdkVersion bytes:', m.group(0)[:24] if m else 'not found')
           PY
 
+      - name: Upload the R8 mapping
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping
+          path: |
+            TMessagesProj/build/outputs/mapping/release/mapping.txt
+            TMessagesProj_App/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload the APK
         if: always()
         uses: actions/upload-artifact@v4
