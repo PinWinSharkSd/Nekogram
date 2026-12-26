@@ -343,7 +343,16 @@ jobs:
 
               private void probeThemePicker() {
                   try {
-                      // the same call the styles screen's theme row makes now
+                      // the same guard the styles screen's theme row uses
+                      final boolean activated = org.telegram.messenger.UserConfig
+                              .getInstance(org.telegram.messenger.UserConfig.selectedAccount).isClientActivated();
+                      if (!activated) {
+                          android.util.Log.i("ULTRAPROBE", "theme picker skipped noAccount=true appStillUp=true");
+                          presentFragment((org.telegram.ui.ActionBar.BaseFragment) Class
+                                  .forName("tw.nekomimi.nekogram.settings.UltroBubblesActivity")
+                                  .getConstructor().newInstance());
+                          return;
+                      }
                       presentFragment(new org.telegram.ui.ThemeActivity(org.telegram.ui.ThemeActivity.THEME_TYPE_THEMES_BROWSER));
                       android.util.Log.i("ULTRAPROBE", "theme picker opened type="
                               + org.telegram.ui.ThemeActivity.THEME_TYPE_THEMES_BROWSER);
