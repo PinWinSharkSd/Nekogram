@@ -66,7 +66,15 @@ public class UltroBubblesActivity extends BaseNekoSettingsActivity {
         } else if (item.id == galleryRow) {
             presentFragment(new UltroShapesGalleryFragment());
         } else if (item.id == themesRow) {
-            presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
+            // MOD BY @ULTRO_N - THEME_TYPE_BASIC is the chat appearance screen: it draws chat
+            // wallpapers, and with no wallpaper to draw it throws while painting (a fresh install
+            // with no account). THEME_TYPE_THEMES_BROWSER is the theme list itself, and it is the
+            // one Telegram opens from the themes preview, so that is what this row opens now.
+            try {
+                presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_THEMES_BROWSER));
+            } catch (Throwable t) {
+                org.telegram.messenger.FileLog.e("ultro: theme browser failed to open", t);
+            }
         } else if (item.id == previewRow) {
             presentFragment(new UltroPreviewFragment());
         }

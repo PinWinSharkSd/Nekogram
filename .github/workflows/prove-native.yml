@@ -343,8 +343,12 @@ jobs:
 
               private void probeThemePicker() {
                   try {
-                      presentFragment(new org.telegram.ui.ThemeActivity(org.telegram.ui.ThemeActivity.THEME_TYPE_BASIC));
-                      android.util.Log.i("ULTRAPROBE", "theme picker opened");
+                      // the same call the styles screen's theme row makes now
+                      presentFragment(new org.telegram.ui.ThemeActivity(org.telegram.ui.ThemeActivity.THEME_TYPE_THEMES_BROWSER));
+                      android.util.Log.i("ULTRAPROBE", "theme picker opened type="
+                              + org.telegram.ui.ThemeActivity.THEME_TYPE_THEMES_BROWSER);
+                      new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                              () -> android.util.Log.i("ULTRAPROBE", "theme picker aliveAfter3s=true"), 3000);
                   } catch (Throwable t) {
                       android.util.Log.e("ULTRAPROBE", "theme picker failed", t);
                   }
@@ -687,6 +691,10 @@ jobs:
           adb exec-out screencap -p > /tmp/screen-themepicker.png
           adb logcat -d | grep ULTRAPROBE | grep -E "theme picker" | tail -3
           adb shell pidof com.ultro.nekogram || echo "NOT RUNNING IN THE THEMEPICKER LAUNCH"
+          adb shell input keyevent KEYCODE_BACK
+          sleep 3
+          adb exec-out screencap -p > /tmp/screen-themepicker-back.png
+          adb shell pidof com.ultro.nekogram || echo "NOT RUNNING AFTER LEAVING THE THEME PICKER"
           echo "=== launcher icon ==="
           adb shell input keyevent KEYCODE_HOME
           sleep 3
@@ -752,4 +760,5 @@ jobs:
             /tmp/screen-wordreply.png
             /tmp/screen-styles148.png
             /tmp/screen-themepicker.png
+            /tmp/screen-themepicker-back.png
           if-no-files-found: warn
